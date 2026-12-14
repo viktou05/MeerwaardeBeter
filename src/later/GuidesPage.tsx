@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Icon from '../components/Icon';
 import type { PlanCtx, Section } from '../App';
 import { INSTITUTIONS, CHECKED_ON } from '../guides/data';
 import { CATEGORY_LABEL, type Category } from '../guides/types';
@@ -53,6 +54,7 @@ export default function GuidesPage({ plan, setPlan, go }: PlanCtx) {
                     <span className="guide-meta">
                       {done > 0 ? `${done} van ${i.docs.length} opgehaald` : `${i.docs.length} ${i.docs.length === 1 ? 'document' : 'documenten'}`}
                     </span>
+                    <Icon name="chevron" />
                   </summary>
                   <p className="guide-login">
                     <a href={i.url} target="_blank" rel="noreferrer noopener">

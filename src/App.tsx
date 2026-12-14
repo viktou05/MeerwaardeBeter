@@ -5,6 +5,7 @@ import { usePlan, normalizePlan } from './plan/store';
 import { project } from './plan/engine';
 import type { Plan } from './plan/types';
 import Meerwaarde from './Meerwaarde';
+import Icon from './components/Icon';
 import Home from './later/Home';
 import PensionPage from './later/PensionPage';
 import WealthPage from './later/WealthPage';
@@ -12,12 +13,12 @@ import GuidesPage from './later/GuidesPage';
 
 export type Section = 'tijdlijn' | 'pensioen' | 'bezit' | 'meerwaarde' | 'bestanden';
 
-const SECTIONS: { id: Section; label: string }[] = [
-  { id: 'tijdlijn', label: 'Tijdlijn' },
-  { id: 'pensioen', label: 'Pensioen' },
-  { id: 'bezit', label: 'Bezit & schulden' },
-  { id: 'meerwaarde', label: 'Meerwaardebelasting' },
-  { id: 'bestanden', label: 'Bestanden ophalen' },
+const SECTIONS: { id: Section; label: string; short: string }[] = [
+  { id: 'tijdlijn', label: 'Tijdlijn', short: 'Tijdlijn' },
+  { id: 'pensioen', label: 'Pensioen', short: 'Pensioen' },
+  { id: 'bezit', label: 'Bezit & schulden', short: 'Bezit' },
+  { id: 'meerwaarde', label: 'Meerwaardebelasting', short: 'Belasting' },
+  { id: 'bestanden', label: 'Bestanden ophalen', short: 'Bestanden' },
 ];
 
 const fromHash = (): Section => {
@@ -85,6 +86,9 @@ export default function App() {
 
   return (
     <div className="app">
+      <button className="skip" onClick={() => document.getElementById('inhoud')?.focus()}>
+        Naar de inhoud
+      </button>
       <header className="topbar">
         <button className="wordmark" onClick={() => go('tijdlijn')} aria-label="Later, naar de tijdlijn">
           later<span>.</span>
@@ -92,12 +96,14 @@ export default function App() {
         <nav className="mainnav" aria-label="Onderdelen">
           {SECTIONS.map((s) => (
             <button key={s.id} className={section === s.id ? 'active' : ''} aria-current={section === s.id ? 'page' : undefined} onClick={() => go(s.id)}>
-              {s.label}
+              <Icon name={s.id} size={20} />
+              <span className="full">{s.label}</span>
+              <span className="short">{s.short}</span>
             </button>
           ))}
         </nav>
       </header>
-      <main>
+      <main id="inhoud" tabIndex={-1}>
         {section === 'tijdlijn' && <Home {...ctx} />}
         {section === 'pensioen' && <PensionPage {...ctx} />}
         {section === 'bezit' && <WealthPage {...ctx} />}

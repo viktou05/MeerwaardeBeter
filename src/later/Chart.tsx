@@ -69,7 +69,22 @@ export default function WealthChart({ p, showTotal }: { p: Projection; showTotal
 
   return (
     <div className="chart" ref={wrap}>
-      <svg width={w} height={H} role="img" aria-label="Vermogen per leeftijd" onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+      <svg
+        width={w}
+        height={H}
+        role="img"
+        tabIndex={0}
+        aria-label={`Vermogen per leeftijd, van ${a0} tot ${a1} jaar. Gebruik de pijltjestoetsen om per jaar te lezen; de tabel eronder bevat alle cijfers.`}
+        onPointerMove={onMove}
+        onPointerDown={onMove}
+        onPointerLeave={(e) => e.pointerType === 'mouse' && setHover(null)}
+        onBlur={() => setHover(null)}
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+          e.preventDefault();
+          setHover((i) => Math.min(rows.length - 1, Math.max(0, (i ?? p.retireAge - a0) + (e.key === 'ArrowRight' ? 1 : -1))));
+        }}
+      >
         {ticks.map((t) => (
           <g key={t}>
             <line x1={M.left} x2={w - M.right} y1={y(t)} y2={y(t)} className={t === 0 ? 'axis' : 'grid'} />
@@ -110,7 +125,7 @@ export default function WealthChart({ p, showTotal }: { p: Projection; showTotal
         )}
       </svg>
       {h && (
-        <div className="tip" style={{ left: tipLeft }}>
+        <div className="tip" role="status" style={{ left: tipLeft }}>
           <strong>
             {h.age} jaar · {h.year}
           </strong>

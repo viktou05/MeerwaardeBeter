@@ -297,3 +297,70 @@ input.narrow { width: 70px; }
 }
 table.edit input.plain { min-width: 130px; }
 .answer .big span { font-size: max(0.22em, 15px); }
+
+/* ---------- Ontwerpcontrole: leesbaarheid, aanraken, toetsenbord ---------- */
+body { font-size: 16px; }
+html { scroll-padding-top: 84px; }
+button, summary, select, label.check, input[type='checkbox'], input[type='range'] { cursor: pointer; }
+button, .button, .mainnav button, .tabs button, .guide summary, input, select { transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+main:focus { outline: none; }
+.skip { position: absolute; left: 12px; top: -60px; z-index: 30; }
+.skip:focus { top: 12px; }
+.icon-svg { flex: none; vertical-align: -3px; }
+button.icon { min-width: 36px; min-height: 36px; justify-content: center; border-radius: 8px; }
+button.icon:hover:not(:disabled) { background: var(--accent-soft); }
+button.chip { min-height: 32px; }
+.foot, .small, .stat-sub, .field-hint, .guide-meta { font-size: 0.8125rem; }
+.chart .tick { font-size: 12px; }
+.chart svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
+
+.numwrap { position: relative; display: inline-flex; align-items: center; }
+.numwrap .unit { position: absolute; right: 10px; color: var(--muted); font-size: 0.85em; pointer-events: none; }
+.numwrap input.num { padding-right: 30px; }
+.numwrap input.narrow { width: 84px; }
+.field .numwrap { align-self: flex-start; }
+.field .numwrap input.num { padding-right: 44px; }
+.field .numwrap .unit { right: 12px; }
+
+.mainnav .short, .mainnav .icon-svg { display: none; }
+.guide summary::after { content: none; }
+.guide summary .icon-svg { color: var(--muted); transition: transform 0.15s ease; }
+.guide[open] summary .icon-svg { transform: rotate(180deg); }
+.guide summary:hover { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); border-radius: var(--radius); }
+.answer h1.kicker { font-size: 1rem; font-weight: 400; line-height: 1.5; }
+.tabs { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+
+@media (max-width: 720px) {
+  /* Navigatie onderaan: vijf vaste knoppen in duimbereik, niets valt buiten beeld. */
+  .topbar { position: static; border-bottom: none; margin-bottom: 12px; padding-top: 12px; }
+  .mainnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--card); border-top: 1px solid var(--line); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); justify-content: space-around; gap: 0; overflow: visible; }
+  .mainnav button { flex: 1 1 0; flex-direction: column; gap: 2px; padding: 6px 2px; min-height: 52px; font-size: 0.72rem; border-bottom: none; border-radius: 8px; justify-content: center; }
+  .mainnav button.active { color: var(--accent); background: var(--accent-soft); }
+  .mainnav .full { display: none; }
+  .mainnav .short, .mainnav .icon-svg { display: block; }
+  .app { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .page-head h1 { font-size: 1.6rem; }
+  button, .button, select, input:not([type='checkbox']):not([type='range']) { min-height: 44px; }
+  button.link { min-height: 0; }
+  .check input[type='checkbox'] { width: 22px; height: 22px; }
+  .panel { padding: 16px; }
+
+  /* Bewerkbare tabellen worden kaarten: elk veld met zijn label, geen zijwaarts scrollen. */
+  table.cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  table.cards, table.cards tbody, table.cards tr, table.cards td { display: block; width: 100%; }
+  table.cards tr { position: relative; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  table.cards td { border: none; padding: 5px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
+  table.cards td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: 0.85rem; font-weight: 600; flex: none; }
+  table.cards td[data-label='Naam'] { padding-right: 44px; }
+  table.cards td[data-label='Naam']::before { content: none; }
+  table.cards td[data-label='Naam'] input { font-size: 1.05rem; border-color: var(--line); }
+  table.cards td.actions { position: absolute; top: 6px; right: 6px; width: auto; padding: 0; }
+  table.cards select { max-width: 62%; }
+  table.cards input.num, table.cards .numwrap input.narrow { width: 150px; }
+}
+.knobs .numwrap { align-self: flex-start; }
+@media (max-width: 720px) {
+  /* backdrop-filter zou de vaste navigatie aan de kop vastmaken in plaats van aan het scherm */
+  .topbar { backdrop-filter: none; background: none; }
+}

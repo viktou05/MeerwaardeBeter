@@ -2,6 +2,8 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { readNum, fmtNum } from '../format';
 import type { Asset } from '../engine/types';
 
+const pretty = new Intl.NumberFormat('nl-BE', { maximumFractionDigits: 8 });
+
 export function NumInput(props: {
   value: number | undefined;
   onChange: (v: number | undefined) => void;
@@ -9,27 +11,49 @@ export function NumInput(props: {
   className?: string;
   ariaLabel?: string;
   autoFocus?: boolean;
+  /** Eenheid die naast het veld staat, bv. € of %. */
+  unit?: string;
+  id?: string;
 }) {
   const toStr = (v: number | undefined) => (v === undefined ? '' : String(Math.round(v * 1e8) / 1e8).replace('.', ','));
   const [s, setS] = useState(toStr(props.value));
+  const [focus, setFocus] = useState(false);
   useEffect(() => {
     if (readNum(s) !== props.value) setS(toStr(props.value));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.value]);
-  return (
+  // Buiten focus met duizendtallen (12.000), tijdens het typen de ruwe invoer.
+  const shown = focus || props.value === undefined ? s : pretty.format(props.value);
+  const input = (
     <input
       type="text"
       inputMode="decimal"
+      id={props.id}
       className={`num ${props.className ?? ''}`}
-      value={s}
+      value={shown}
       placeholder={props.placeholder}
       aria-label={props.ariaLabel}
       autoFocus={props.autoFocus}
+      onFocus={(e) => {
+        setFocus(true);
+        const el = e.currentTarget;
+        requestAnimationFrame(() => el.select());
+      }}
+      onBlur={() => setFocus(false)}
       onChange={(e) => {
         setS(e.target.value);
         props.onChange(readNum(e.target.value));
       }}
     />
+  );
+  if (!props.unit) return input;
+  return (
+    <span className="numwrap">
+      {input}
+      <span className="unit" aria-hidden="true">
+        {props.unit}
+      </span>
+    </span>
   );
 }
 

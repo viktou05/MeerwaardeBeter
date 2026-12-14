@@ -15,8 +15,8 @@ function Field(props: { label: string; hint?: ReactNode; children: ReactNode }) 
 
 export default function PensionPage({ plan, setPlan, go }: PlanCtx) {
   const set = <K extends keyof Plan>(k: K, v: Plan[K]) => setPlan((d) => ({ ...d, [k]: v }));
-  const num = (k: 'retireAge' | 'endAge' | 'wantMonthly' | 'statePension' | 'inflationPct' | 'returnAfterPct', fallback: number) => (
-    <NumInput value={plan[k]} ariaLabel={k} onChange={(v) => set(k, v ?? fallback)} />
+  const num = (k: 'retireAge' | 'endAge' | 'wantMonthly' | 'statePension' | 'inflationPct' | 'returnAfterPct', fallback: number, unit?: string) => (
+    <NumInput value={plan[k]} unit={unit} onChange={(v) => set(k, v ?? fallback)} />
   );
   return (
     <div>
@@ -29,13 +29,13 @@ export default function PensionPage({ plan, setPlan, go }: PlanCtx) {
         <h2>Over jou</h2>
         <div className="fields">
           <Field label="Geboortejaar">
-            <NumInput value={plan.birthYear} placeholder="bv. 1992" ariaLabel="Geboortejaar" onChange={(v) => set('birthYear', v && v > 1920 ? Math.round(v) : undefined)} />
+            <NumInput value={plan.birthYear} placeholder="bv. 1992" onChange={(v) => set('birthYear', v && v > 1920 ? Math.round(v) : undefined)} />
           </Field>
           <Field label="Pensioenleeftijd" hint="Wettelijk 66 vanaf 2025 en 67 vanaf 2030. Je vroegst mogelijke datum staat op mypension.be.">
-            {num('retireAge', 67)}
+            {num('retireAge', 67, 'jaar')}
           </Field>
           <Field label="Rekenen tot leeftijd" hint="Tot wanneer je geld moet meegaan. 90 is een voorzichtige keuze.">
-            {num('endAge', 90)}
+            {num('endAge', 90, 'jaar')}
           </Field>
         </div>
       </section>
@@ -54,10 +54,10 @@ export default function PensionPage({ plan, setPlan, go }: PlanCtx) {
               </>
             }
           >
-            {num('statePension', 0)}
+            {num('statePension', 0, '€')}
           </Field>
           <Field label="Wat je per maand wil uitgeven" hint="In euro’s van vandaag. Vuistregel: 70 à 80% van je huidige netto-inkomen, minder als je woning afbetaald is.">
-            {num('wantMonthly', 0)}
+            {num('wantMonthly', 0, '€')}
           </Field>
         </div>
       </section>
@@ -66,10 +66,10 @@ export default function PensionPage({ plan, setPlan, go }: PlanCtx) {
         <h2>Aannames</h2>
         <div className="fields">
           <Field label="Inflatie, % per jaar" hint="Alle bedragen op deze site zijn omgerekend naar de koopkracht van vandaag.">
-            {num('inflationPct', 2)}
+            {num('inflationPct', 2, '%')}
           </Field>
           <Field label="Rendement na je pensioen, % per jaar" hint="Voor het kapitaal dat je dan stilaan opgebruikt. Meestal voorzichtiger belegd dan nu.">
-            {num('returnAfterPct', 3)}
+            {num('returnAfterPct', 3, '%')}
           </Field>
         </div>
         <p className="muted small">

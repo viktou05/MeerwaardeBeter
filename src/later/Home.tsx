@@ -21,7 +21,7 @@ export default function Home({ plan, setPlan, projection: p, portfolioValue, go 
         >
           <label htmlFor="birth">In welk jaar ben je geboren?</label>
           <div className="inline">
-            <NumInput value={year} placeholder="bv. 1992" ariaLabel="Geboortejaar" autoFocus onChange={setYear} />
+            <NumInput id="birth" value={year} placeholder="bv. 1992" autoFocus onChange={setYear} />
             <button type="submit" disabled={!year || year <= 1920 || year > new Date().getFullYear()}>
               Reken uit
             </button>
@@ -48,7 +48,7 @@ export default function Home({ plan, setPlan, projection: p, portfolioValue, go 
   return (
     <div className="home">
       <section className="answer">
-        <p className="kicker">Vanaf je {p.retireAge}e, in euro’s van vandaag</p>
+        <h1 className="kicker">Wat je per maand hebt vanaf je {p.retireAge}e, in euro’s van vandaag</h1>
         <div className="big">
           {fmtEUR0(Math.max(0, p.income.total))} <span>per maand</span>
         </div>
@@ -71,7 +71,7 @@ export default function Home({ plan, setPlan, projection: p, portfolioValue, go 
           </label>
           <label>
             <span>Ik wil per maand</span>
-            <NumInput value={plan.wantMonthly} ariaLabel="Gewenst bedrag per maand" onChange={(v) => setPlan((d) => ({ ...d, wantMonthly: v ?? 0 }))} />
+            <NumInput value={plan.wantMonthly} unit="€" onChange={(v) => setPlan((d) => ({ ...d, wantMonthly: v ?? 0 }))} />
           </label>
         </div>
       </section>

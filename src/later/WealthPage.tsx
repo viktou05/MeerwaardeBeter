@@ -1,5 +1,6 @@
 import type { PlanCtx } from '../App';
 import { NumInput } from '../components/ui';
+import Icon from '../components/Icon';
 import { fmtEUR0 } from '../format';
 import { uid } from '../store';
 import { POT_KINDS, type Loan, type Plan, type Pot, type PotKind, type Property } from '../plan/types';
@@ -31,7 +32,7 @@ export default function WealthPage({ plan, setPlan, portfolioValue, go }: PlanCt
         </div>
         {plan.pots.length > 0 && (
           <div className="table-wrap">
-            <table className="edit">
+            <table className="edit cards">
               <thead>
                 <tr>
                   <th>Naam</th>
@@ -46,10 +47,10 @@ export default function WealthPage({ plan, setPlan, portfolioValue, go }: PlanCt
               <tbody>
                 {plan.pots.map((p: Pot) => (
                   <tr key={p.id}>
-                    <td>
+                    <td data-label="Naam">
                       <input className="plain" value={p.name} aria-label="Naam" onChange={(e) => edit('pots', p.id, { name: e.target.value })} />
                     </td>
-                    <td>
+                    <td data-label="Soort">
                       <select
                         value={p.kind}
                         aria-label="Soort"
@@ -65,21 +66,21 @@ export default function WealthPage({ plan, setPlan, portfolioValue, go }: PlanCt
                         ))}
                       </select>
                     </td>
-                    <td className="r">
-                      <NumInput value={p.value} ariaLabel="Waarde nu" onChange={(v) => edit('pots', p.id, { value: v ?? 0 })} />
+                    <td className="r" data-label="Waarde nu">
+                      <NumInput value={p.value} ariaLabel="Waarde nu" unit="€" onChange={(v) => edit('pots', p.id, { value: v ?? 0 })} />
                     </td>
-                    <td className="r">
-                      <NumInput value={p.yearly} ariaLabel="Erbij per jaar" onChange={(v) => edit('pots', p.id, { yearly: v ?? 0 })} />
+                    <td className="r" data-label="Erbij per jaar">
+                      <NumInput value={p.yearly} ariaLabel="Erbij per jaar" unit="€" onChange={(v) => edit('pots', p.id, { yearly: v ?? 0 })} />
                     </td>
-                    <td className="r">
-                      <NumInput className="narrow" value={p.returnPct} ariaLabel="Rendement" onChange={(v) => edit('pots', p.id, { returnPct: v ?? 0 })} />
+                    <td className="r" data-label="Rendement">
+                      <NumInput className="narrow" value={p.returnPct} ariaLabel="Rendement" unit="%" onChange={(v) => edit('pots', p.id, { returnPct: v ?? 0 })} />
                     </td>
-                    <td className="r">
-                      <NumInput className="narrow" value={p.payoutTaxPct} ariaLabel="Af bij uitkering" onChange={(v) => edit('pots', p.id, { payoutTaxPct: v ?? 0 })} />
+                    <td className="r" data-label="Af bij uitkering">
+                      <NumInput className="narrow" value={p.payoutTaxPct} ariaLabel="Af bij uitkering" unit="%" onChange={(v) => edit('pots', p.id, { payoutTaxPct: v ?? 0 })} />
                     </td>
-                    <td className="r">
+                    <td className="r actions">
                       <button className="icon" aria-label={`${p.name} verwijderen`} onClick={() => remove('pots', p.id)}>
-                        ✕
+                        <Icon name="x" />
                       </button>
                     </td>
                   </tr>
@@ -92,7 +93,7 @@ export default function WealthPage({ plan, setPlan, portfolioValue, go }: PlanCt
           <span className="muted small">Toevoegen:</span>
           {(Object.keys(POT_KINDS) as PotKind[]).map((k) => (
             <button key={k} className="chip" title={POT_KINDS[k].hint} onClick={() => addPot(k)}>
-              + {POT_KINDS[k].label}
+              <Icon name="plus" size={14} /> {POT_KINDS[k].label}
             </button>
           ))}
         </div>
@@ -105,8 +106,8 @@ export default function WealthPage({ plan, setPlan, portfolioValue, go }: PlanCt
             </button>{' '}
             mee ({fmtEUR0(portfolioValue)} aan huidige koersen), aan
           </span>
-          <NumInput className="narrow" value={plan.portfolioReturnPct} ariaLabel="Rendement portefeuille" onChange={(v) => setPlan((d) => ({ ...d, portfolioReturnPct: v ?? 0 }))} />
-          <span>% per jaar</span>
+          <NumInput className="narrow" value={plan.portfolioReturnPct} ariaLabel="Rendement portefeuille" unit="%" onChange={(v) => setPlan((d) => ({ ...d, portfolioReturnPct: v ?? 0 }))} />
+          <span>per jaar</span>
         </label>
         <p className="muted small">
           Zet een belegging dus óf hier, óf in Meerwaardebelasting, niet op beide plaatsen. “Af bij uitkering” is een ruwe schatting van belasting en bijdragen op het moment dat het potje vrijkomt; pas ze aan als je je eigen cijfers kent.
@@ -120,7 +121,7 @@ export default function WealthPage({ plan, setPlan, portfolioValue, go }: PlanCt
         </div>
         {plan.properties.length > 0 && (
           <div className="table-wrap">
-            <table className="edit">
+            <table className="edit cards">
               <thead>
                 <tr>
                   <th>Naam</th>
@@ -133,21 +134,21 @@ export default function WealthPage({ plan, setPlan, portfolioValue, go }: PlanCt
               <tbody>
                 {plan.properties.map((p: Property) => (
                   <tr key={p.id}>
-                    <td>
+                    <td data-label="Naam">
                       <input className="plain" value={p.name} aria-label="Naam" onChange={(e) => edit('properties', p.id, { name: e.target.value })} />
                     </td>
-                    <td className="r">
-                      <NumInput value={p.value} ariaLabel="Waarde nu" onChange={(v) => edit('properties', p.id, { value: v ?? 0 })} />
+                    <td className="r" data-label="Waarde nu">
+                      <NumInput value={p.value} ariaLabel="Waarde nu" unit="€" onChange={(v) => edit('properties', p.id, { value: v ?? 0 })} />
                     </td>
-                    <td className="r">
-                      <NumInput className="narrow" value={p.growthPct} ariaLabel="Stijging" onChange={(v) => edit('properties', p.id, { growthPct: v ?? 0 })} />
+                    <td className="r" data-label="Stijging">
+                      <NumInput className="narrow" value={p.growthPct} ariaLabel="Stijging" unit="%" onChange={(v) => edit('properties', p.id, { growthPct: v ?? 0 })} />
                     </td>
-                    <td className="r">
-                      <NumInput value={p.rentMonthly} ariaLabel="Huur per maand" onChange={(v) => edit('properties', p.id, { rentMonthly: v ?? 0 })} />
+                    <td className="r" data-label="Huur per maand">
+                      <NumInput value={p.rentMonthly} ariaLabel="Huur per maand" unit="€" onChange={(v) => edit('properties', p.id, { rentMonthly: v ?? 0 })} />
                     </td>
-                    <td className="r">
+                    <td className="r actions">
                       <button className="icon" aria-label={`${p.name} verwijderen`} onClick={() => remove('properties', p.id)}>
-                        ✕
+                        <Icon name="x" />
                       </button>
                     </td>
                   </tr>
@@ -158,7 +159,7 @@ export default function WealthPage({ plan, setPlan, portfolioValue, go }: PlanCt
         )}
         <div className="add-row">
           <button className="chip" onClick={() => setPlan((d) => ({ ...d, properties: [...d.properties, { id: uid(), name: d.properties.length ? 'Tweede pand' : 'Eigen woning', value: 0, growthPct: 3, rentMonthly: 0 }] }))}>
-            + Pand
+            <Icon name="plus" size={14} /> Pand
           </button>
         </div>
         <p className="muted small">Je eigen woning telt mee in je vermogen, maar niet in je maandbedrag: je woont erin. Huur telt wel mee als inkomen.</p>
@@ -171,7 +172,7 @@ export default function WealthPage({ plan, setPlan, portfolioValue, go }: PlanCt
         </div>
         {plan.loans.length > 0 && (
           <div className="table-wrap">
-            <table className="edit">
+            <table className="edit cards">
               <thead>
                 <tr>
                   <th>Naam</th>
@@ -184,21 +185,21 @@ export default function WealthPage({ plan, setPlan, portfolioValue, go }: PlanCt
               <tbody>
                 {plan.loans.map((l: Loan) => (
                   <tr key={l.id}>
-                    <td>
+                    <td data-label="Naam">
                       <input className="plain" value={l.name} aria-label="Naam" onChange={(e) => edit('loans', l.id, { name: e.target.value })} />
                     </td>
-                    <td className="r">
-                      <NumInput value={l.balance} ariaLabel="Openstaand saldo" onChange={(v) => edit('loans', l.id, { balance: v ?? 0 })} />
+                    <td className="r" data-label="Openstaand saldo">
+                      <NumInput value={l.balance} ariaLabel="Openstaand saldo" unit="€" onChange={(v) => edit('loans', l.id, { balance: v ?? 0 })} />
                     </td>
-                    <td className="r">
-                      <NumInput className="narrow" value={l.ratePct} ariaLabel="Rentevoet" onChange={(v) => edit('loans', l.id, { ratePct: v ?? 0 })} />
+                    <td className="r" data-label="Rentevoet">
+                      <NumInput className="narrow" value={l.ratePct} ariaLabel="Rentevoet" unit="%" onChange={(v) => edit('loans', l.id, { ratePct: v ?? 0 })} />
                     </td>
-                    <td className="r">
-                      <NumInput value={l.monthly} ariaLabel="Maandlast" onChange={(v) => edit('loans', l.id, { monthly: v ?? 0 })} />
+                    <td className="r" data-label="Maandlast">
+                      <NumInput value={l.monthly} ariaLabel="Maandlast" unit="€" onChange={(v) => edit('loans', l.id, { monthly: v ?? 0 })} />
                     </td>
-                    <td className="r">
+                    <td className="r actions">
                       <button className="icon" aria-label={`${l.name} verwijderen`} onClick={() => remove('loans', l.id)}>
-                        ✕
+                        <Icon name="x" />
                       </button>
                     </td>
                   </tr>
@@ -209,7 +210,7 @@ export default function WealthPage({ plan, setPlan, portfolioValue, go }: PlanCt
         )}
         <div className="add-row">
           <button className="chip" onClick={() => setPlan((d) => ({ ...d, loans: [...d.loans, { id: uid(), name: 'Woonkrediet', balance: 0, ratePct: 3, monthly: 0 }] }))}>
-            + Lening
+            <Icon name="plus" size={14} /> Lening
           </button>
         </div>
         <p className="muted small">
