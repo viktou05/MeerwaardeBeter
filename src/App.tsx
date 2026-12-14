@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePersistentData, normalize } from './store';
 import { runEngine, holdingsFrom, todayISO } from './engine/tax';
 import { usePlan, normalizePlan } from './plan/store';
-import { project } from './plan/engine';
+import { project, simulate, type Simulation } from './plan/engine';
 import type { Plan } from './plan/types';
 import Meerwaarde from './Meerwaarde';
 import Icon from './components/Icon';
@@ -10,13 +10,16 @@ import Home from './later/Home';
 import PensionPage from './later/PensionPage';
 import WealthPage from './later/WealthPage';
 import GuidesPage from './later/GuidesPage';
+import ProtectionPage from './later/ProtectionPage';
+import Tour from './later/Tour';
 
-export type Section = 'tijdlijn' | 'pensioen' | 'bezit' | 'meerwaarde' | 'bestanden';
+export type Section = 'tijdlijn' | 'pensioen' | 'bezit' | 'bescherming' | 'meerwaarde' | 'bestanden';
 
 const SECTIONS: { id: Section; label: string; short: string }[] = [
   { id: 'tijdlijn', label: 'Tijdlijn', short: 'Tijdlijn' },
   { id: 'pensioen', label: 'Pensioen', short: 'Pensioen' },
   { id: 'bezit', label: 'Bezit & schulden', short: 'Bezit' },
+  { id: 'bescherming', label: 'Bescherming', short: 'Risico' },
   { id: 'meerwaarde', label: 'Meerwaardebelasting', short: 'Belasting' },
   { id: 'bestanden', label: 'Bestanden ophalen', short: 'Bestanden' },
 ];
@@ -30,6 +33,8 @@ export interface PlanCtx {
   plan: Plan;
   setPlan: (fn: (p: Plan) => Plan) => void;
   projection: ReturnType<typeof project>;
+  /** Slaagkans en band uit de gesimuleerde beursverlopen. */
+  sim: Simulation | null;
   portfolioValue: number;
   /** Meerwaardevrijstelling van het lopende jaar. */
   exemption: { year: number; remaining: number; available: number };
@@ -42,6 +47,21 @@ export default function App() {
   const [plan, setPlanRaw, planSaved] = usePlan();
   const [section, setSection] = useState<Section>(fromHash);
   const [msg, setMsg] = useState('');
+  const [tour, setTour] = useState<boolean | 'ask'>(() => {
+    try {
+      return localStorage.getItem('later.tour.v1') ? false : 'ask';
+    } catch {
+      return false;
+    }
+  });
+  const endTour = () => {
+    setTour(false);
+    try {
+      localStorage.setItem('later.tour.v1', '1');
+    } catch {
+      /* opslag geblokkeerd: de vraag komt dan gewoon terug */
+    }
+  };
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -60,10 +80,11 @@ export default function App() {
   const holdings = useMemo(() => holdingsFrom(data, engine.lots, today), [data, engine, today]);
   const portfolioValue = holdings.reduce((s, h) => s + (h.marketValue ?? 0), 0);
   const projection = useMemo(() => project(plan, Number(today.slice(0, 4)), portfolioValue), [plan, today, portfolioValue]);
+  const sim = useMemo(() => simulate(plan, Number(today.slice(0, 4)), portfolioValue), [plan, today, portfolioValue]);
   const yNow = Number(today.slice(0, 4));
   const ey = engine.years.find((x) => x.year === yNow) ?? engine.years[engine.years.length - 1];
   const exemption = { year: yNow, remaining: ey?.exemptionRemaining ?? 0, available: ey?.exemptionAvailable ?? 0 };
-  const ctx: PlanCtx = { plan, exemption, today, setPlan: (fn) => setPlanRaw((p) => fn(structuredClone(p))), projection, portfolioValue, go };
+  const ctx: PlanCtx = { plan, sim, exemption, today, setPlan: (fn) => setPlanRaw((p) => fn(structuredClone(p))), projection, portfolioValue, go };
 
   const download = () => {
     const blob = new Blob([JSON.stringify({ later: 1, plan, meerwaarde: data }, null, 2)], { type: 'application/json' });
@@ -113,6 +134,7 @@ export default function App() {
         {section === 'tijdlijn' && <Home {...ctx} />}
         {section === 'pensioen' && <PensionPage {...ctx} />}
         {section === 'bezit' && <WealthPage {...ctx} />}
+        {section === 'bescherming' && <ProtectionPage {...ctx} />}
         {section === 'meerwaarde' && <Meerwaarde data={data} update={(fn) => setData((d) => fn(structuredClone(d)))} engine={engine} holdings={holdings} today={today} />}
         {section === 'bestanden' && <GuidesPage {...ctx} />}
       </main>
@@ -122,6 +144,9 @@ export default function App() {
           Dit is een schatting voor eigen gebruik, geen financieel of fiscaal advies.
         </div>
         <div className="foot-actions">
+          <button className="link" onClick={() => setTour(true)}>
+            Rondleiding
+          </button>
           <button className="link" onClick={download}>
             Back-up downloaden
           </button>
@@ -132,6 +157,7 @@ export default function App() {
           {msg && <span role="status">{msg}</span>}
         </div>
       </footer>
+      {tour && <Tour ask={tour === 'ask'} section={section} go={go} onStart={() => setTour(true)} onClose={endTour} />}
     </div>
   );
 }

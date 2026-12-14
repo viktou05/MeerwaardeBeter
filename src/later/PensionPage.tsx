@@ -15,7 +15,7 @@ function Field(props: { label: string; hint?: ReactNode; children: ReactNode }) 
 
 export default function PensionPage({ plan, setPlan, go }: PlanCtx) {
   const set = <K extends keyof Plan>(k: K, v: Plan[K]) => setPlan((d) => ({ ...d, [k]: v }));
-  const num = (k: 'retireAge' | 'endAge' | 'wantMonthly' | 'statePension' | 'inflationPct' | 'returnAfterPct', fallback: number, unit?: string) => (
+  const num = (k: 'retireAge' | 'endAge' | 'wantMonthly' | 'statePension' | 'inflationPct' | 'returnAfterPct' | 'volAfterPct', fallback: number, unit?: string) => (
     <NumInput value={plan[k]} unit={unit} onChange={(v) => set(k, v ?? fallback)} />
   );
   return (
@@ -70,6 +70,9 @@ export default function PensionPage({ plan, setPlan, go }: PlanCtx) {
           </Field>
           <Field label="Rendement na je pensioen, % per jaar" hint="Voor het kapitaal dat je dan stilaan opgebruikt. Meestal voorzichtiger belegd dan nu.">
             {num('returnAfterPct', 3, '%')}
+          </Field>
+          <Field label="Schommeling na je pensioen, % per jaar" hint="Voor de slaagkans. 6% past bij een voorzichtige mix; vóór je pensioen rekent de site met 15% voor beleggingen, 10% voor pensioensparen en 1 à 3% voor de rest.">
+            {num('volAfterPct', 6, '%')}
           </Field>
         </div>
         <p className="muted small">

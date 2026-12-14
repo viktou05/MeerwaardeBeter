@@ -1,6 +1,6 @@
 // Projectie van vermogen en pensioeninkomen. Alles in euro's van vandaag:
 // elk rendement wordt eerst verminderd met de inflatie.
-import type { Plan } from './types';
+import { PORTFOLIO_VOL, VOLATILITY, type Plan } from './types';
 
 export interface Row {
   age: number;
@@ -68,7 +68,10 @@ function loanSchedule(balance: number, ratePct: number, monthly: number, years: 
   return { perYear, never };
 }
 
-export function project(plan: Plan, nowYear: number, portfolioValue = 0): Projection | null {
+/**
+ * @param shock per jaar een standaardnormale trekking; leeg = het verwachte rendement elk jaar.
+ */
+export function project(plan: Plan, nowYear: number, portfolioValue = 0, shock?: number[]): Projection | null {
   if (!plan.birthYear) return null;
   const ageNow = Math.max(0, nowYear - plan.birthYear);
   const endAge = Math.max(plan.endAge, ageNow + 1);
@@ -76,9 +79,10 @@ export function project(plan: Plan, nowYear: number, portfolioValue = 0): Projec
   const span = endAge - ageNow;
   const infl = plan.inflationPct;
 
-  const pots = plan.pots.map((p) => ({ v: p.value, yearly: p.yearly, r: realRate(p.returnPct, infl), tax: p.payoutTaxPct / 100 }));
-  if (plan.includePortfolio && portfolioValue > 0) pots.push({ v: portfolioValue, yearly: 0, r: realRate(plan.portfolioReturnPct, infl), tax: 0 });
-  const eventPot = { v: 0, yearly: 0, r: realRate(plan.portfolioReturnPct, infl), tax: 0 };
+  const pots = plan.pots.map((p) => ({ v: p.value, yearly: p.yearly, r: realRate(p.returnPct, infl), tax: p.payoutTaxPct / 100, vol: VOLATILITY[p.kind] / 100 }));
+  if (plan.includePortfolio && portfolioValue > 0) pots.push({ v: portfolioValue, yearly: 0, r: realRate(plan.portfolioReturnPct, infl), tax: 0, vol: PORTFOLIO_VOL / 100 });
+  const eventPot = { v: 0, yearly: 0, r: realRate(plan.portfolioReturnPct, infl), tax: 0, vol: PORTFOLIO_VOL / 100 };
+  const volAfter = (plan.volAfterPct ?? 0) / 100;
   pots.push(eventPot);
 
   const loans = plan.loans.map((l) => ({ name: l.name, ...loanSchedule(l.balance, l.ratePct, l.monthly, span, infl) }));
@@ -120,11 +124,13 @@ export function project(plan: Plan, nowYear: number, portfolioValue = 0): Projec
     if (retired) {
       const loanPaid = loans.reduce((s, l) => s + l.perYear[t].paid, 0);
       const need = Math.max(0, (plan.wantMonthly - plan.statePension - rent) * 12) + loanPaid;
-      const next = capital * (1 + rAfter) - need;
+      const z = shock?.[t] ?? 0;
+      const next = capital * (1 + Math.max(-0.95, rAfter + volAfter * z)) - need;
       if (next <= 0 && need > 0 && depletedAt === undefined && age < endAge) depletedAt = age + 1;
       capital = Math.max(0, next);
     } else {
-      for (const p of pots) p.v = p.v * (1 + p.r) + p.yearly;
+      const z = shock?.[t] ?? 0;
+      for (const p of pots) p.v = p.v * (1 + Math.max(-0.95, p.r + p.vol * z)) + p.yearly;
     }
   }
 
@@ -171,4 +177,48 @@ export function byRetireAge(plan: Plan, nowYear: number, portfolioValue = 0, fro
     if (p) out.push({ age: a, total: p.income.total, gap: p.gap });
   }
   return out;
+}
+
+/** Kleine, herhaalbare toevalsgenerator, zodat dezelfde invoer dezelfde slaagkans geeft. */
+function rng(seed: number) {
+  let a = seed >>> 0;
+  const u = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  // Box-Muller
+  return () => Math.sqrt(-2 * Math.log(Math.max(u(), 1e-12))) * Math.cos(2 * Math.PI * u());
+}
+
+export interface Simulation {
+  runs: number;
+  /** Aandeel van de beursverlopen waarin het kapitaal meegaat tot de eindleeftijd (0..1). */
+  success: number;
+  /** Per leeftijd het slechte (10%), middelste en goede (90%) verloop van het kapitaal. */
+  band: { age: number; p10: number; p50: number; p90: number }[];
+}
+
+/** Speelt het plan af met toevallige jaarrendementen rond het verwachte rendement. */
+export function simulate(plan: Plan, nowYear: number, portfolioValue = 0, runs = 400, seed = 20261214): Simulation | null {
+  const base = project(plan, nowYear, portfolioValue);
+  if (!base) return null;
+  const n = base.rows.length;
+  const next = rng(seed);
+  const paths: number[][] = Array.from({ length: n }, () => []);
+  let ok = 0;
+  for (let i = 0; i < runs; i++) {
+    const shock = Array.from({ length: n }, next);
+    const p = project(plan, nowYear, portfolioValue, shock)!;
+    if (p.depletedAt === undefined) ok++;
+    p.rows.forEach((r, t) => paths[t].push(r.liquid));
+  }
+  const q = (a: number[], f: number) => a[Math.min(a.length - 1, Math.floor(f * a.length))];
+  const band = paths.map((a, t) => {
+    a.sort((x, y) => x - y);
+    return { age: base.rows[t].age, p10: q(a, 0.1), p50: q(a, 0.5), p90: q(a, 0.9) };
+  });
+  return { runs, success: ok / runs, band };
 }

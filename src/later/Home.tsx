@@ -5,9 +5,10 @@ import { fmtEUR0 } from '../format';
 import { demoPlan } from '../plan/types';
 import WealthChart, { IncomeBar } from './Chart';
 import { TaxRoom, WhatIf } from './Extras';
+import Scenarios from './Scenarios';
 
 export default function Home(ctx: PlanCtx) {
-  const { plan, setPlan, projection: p, portfolioValue, go } = ctx;
+  const { plan, setPlan, projection: p, portfolioValue, go, sim } = ctx;
   const [year, setYear] = useState<number | undefined>();
   if (!p) {
     return (
@@ -85,7 +86,13 @@ export default function Home(ctx: PlanCtx) {
 
       <section>
         <h2 className="section-title">Je vermogen van nu tot je {p.rows[p.rows.length - 1].age}e</h2>
-        <WealthChart p={p} showTotal={hasProperty} events={plan.events} />
+        <WealthChart p={p} showTotal={hasProperty} events={plan.events} sim={sim} />
+        {sim && (
+          <p className="chance">
+            <strong>{Math.round(sim.success * 100)} op 100</strong> gesimuleerde beursverlopen: in zoveel gevallen gaat je geld mee tot je {p.rows[p.rows.length - 1].age}e als je {fmtEUR0(plan.wantMonthly)} per maand uitgeeft.
+            <span className="muted small"> De blauwe lijn is het verwachte verloop; de band toont hoe ver goede en slechte beursjaren daarvan kunnen afwijken.</span>
+          </p>
+        )}
         <p className="muted small">
           Op je {p.retireAge}e staat er {fmtEUR0(p.capitalAtRetirement)} klaar
           {p.payoutTax > 0.5 ? `, na ${fmtEUR0(p.payoutTax)} afhoudingen bij uitkering` : ''}. Daarna gaat er elk jaar af wat je boven je pensioen en huur wil uitgeven.
@@ -93,6 +100,8 @@ export default function Home(ctx: PlanCtx) {
       </section>
 
       <WhatIf {...ctx} />
+
+      <Scenarios {...ctx} />
 
       <TaxRoom {...ctx} />
 

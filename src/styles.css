@@ -386,3 +386,32 @@ button.chip { min-height: 32px; }
 .key.event { background: var(--ink-strong); transform: rotate(45deg) scale(0.8); border-radius: 1px; }
 .numwrap.long input.num, .field .numwrap.long input.num { padding-right: 48px; }
 .numwrap.long input.narrow { width: 100px; }
+
+/* ---------- Slaagkans, scenario's, bescherming, rondleiding ---------- */
+:root { --s-partner: #f2a600; }
+@media (prefers-color-scheme: dark) { :root { --s-partner: #d28e05; } }
+.seg-partner, .key.partner { background: var(--s-partner); }
+.chart .band { fill: var(--s-capital); opacity: 0.16; }
+.key.band { background: var(--s-capital); opacity: 0.3; }
+.chance { margin-top: 12px; max-width: 70ch; }
+.chance strong { font-size: 1.15rem; color: var(--ink-strong); }
+.scenario-form { margin: 12px 0 14px; }
+.scenario-form input[type='text'] { flex: 1 1 200px; max-width: 320px; }
+table.scenarios tr.current td { background: var(--accent-soft); }
+table.scenarios td { vertical-align: middle; }
+.field select { align-self: flex-start; padding: 9px 12px; font-size: 1rem; max-width: 100%; }
+.outcomes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px 32px; margin: 18px 0 12px; padding-top: 18px; border-top: 1px solid var(--line); }
+.outcome h3 { margin-top: 0; }
+.outcome-total { font-size: 2.2rem; font-weight: 800; letter-spacing: -0.03em; color: var(--ink-strong); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.outcome-total span { font-size: 0.9rem; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+.outcome .verdict { font-size: 1.05rem; margin: 6px 0 4px; }
+.tour { position: fixed; right: 20px; bottom: 20px; z-index: 25; width: min(360px, calc(100vw - 28px)); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 10px 34px rgb(0 0 0 / 0.18); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
+.tour:focus { outline: none; }
+.tour p { margin: 0; }
+.tour-step { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+.tour-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 8px; }
+@media (max-width: 720px) {
+  .tour { right: 14px; bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .mainnav button { font-size: 0.66rem; padding: 6px 0; }
+}
+@media (max-width: 720px) { table.scenarios.cards tr.current { background: var(--accent-soft); } table.scenarios.cards tr.current td { background: none; } }

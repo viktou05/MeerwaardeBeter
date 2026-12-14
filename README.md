@@ -6,11 +6,14 @@ Bevat de vroegere aparte site *MeerwaardeBeter* als onderdeel **Meerwaardebelast
 ## Onderdelen
 
 - **Tijdlijn**: het maandbedrag vanaf je pensioen tegenover wat je wil, waar het vandaan komt, en je vermogen per leeftijd tot je 90e.
-  Ook: het maandbedrag per pensioenleeftijd (60–70) en de fiscale ruimte van het jaar (pensioensparen, langetermijnsparen, meerwaardevrijstelling).
+  Ook: de slaagkans uit 400 gesimuleerde beursverlopen met een band op de grafiek, bewaarde scenario's naast elkaar, het maandbedrag per pensioenleeftijd (60–70) en de fiscale ruimte van het jaar (pensioensparen, langetermijnsparen, meerwaardevrijstelling).
 - **Pensioen**: geboortejaar, pensioenleeftijd, wettelijk pensioen, gewenst bedrag en aannames (inflatie, rendement).
 - **Bezit & schulden**: spaargeld, beleggingen, pensioenpotjes (pensioensparen, groepsverzekering, VAPZ …), vastgoed, leningen, eenmalige bedragen (erfenis, verkoop, grote uitgave) en vastgelegde standen door de tijd.
+- **Bescherming**: wat er per maand binnenkomt bij langdurige ziekte of overlijden, tegenover wat je gezin nodig heeft (`src/plan/protection.ts`, RIZIV-maxima vanaf 1/9/2026).
 - **Meerwaardebelasting**: opvolging van de Belgische meerwaardebelasting (FIFO, vrijstelling, planner, aangifte, import per broker). De portefeuille telt mee in de tijdlijn.
 - **Bestanden ophalen**: per overheidssite, bank en platform de klikweg naar het juiste bestand.
+
+Bij een eerste bezoek biedt de site een rondleiding van zes stappen aan (ook via de link onderaan).
 
 Alles blijft in de browser (localStorage). Back-up downloaden en laden kan onderaan elke pagina; een back-up van de oude Meerwaarde-site wordt ook herkend.
 

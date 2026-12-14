@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Projection } from '../plan/engine';
+import type { Projection, Simulation } from '../plan/engine';
 import { fmtEUR0 } from '../format';
 import type { LifeEvent } from '../plan/types';
 
@@ -20,7 +20,7 @@ const short = (v: number) => {
 };
 
 /** Vermogen per leeftijd: spaargeld en beleggingen als vlak, totaal met vastgoed als lijn. */
-export default function WealthChart({ p, showTotal, events = [] }: { p: Projection; showTotal: boolean; events?: LifeEvent[] }) {
+export default function WealthChart({ p, showTotal, events = [], sim }: { p: Projection; showTotal: boolean; events?: LifeEvent[]; sim?: Simulation | null }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(720);
   const [hover, setHover] = useState<number | null>(null);
@@ -35,7 +35,8 @@ export default function WealthChart({ p, showTotal, events = [] }: { p: Projecti
 
   const rows = p.rows;
   const total = (i: number) => rows[i].liquid + rows[i].propertyNet;
-  const vals = rows.flatMap((r, i) => (showTotal ? [r.liquid, total(i)] : [r.liquid]));
+  const band = sim && sim.band.length === rows.length ? sim.band : null;
+  const vals = rows.flatMap((r, i) => (showTotal ? [r.liquid, total(i)] : [r.liquid])).concat(band ? band.map((b) => b.p90) : []);
   const rawMax = Math.max(1000, ...vals);
   const rawMin = Math.min(0, ...vals);
   const step = niceStep(rawMax - rawMin);
@@ -102,7 +103,13 @@ export default function WealthChart({ p, showTotal, events = [] }: { p: Projecti
         <text x={w - M.right} y={H - 8} textAnchor="end" className="tick axis-title">
           {ageTicks[ageTicks.length - 1] > a1 - 2 ? '' : 'leeftijd'}
         </text>
-        <path d={area} className="area-capital" />
+        {band && (
+          <path
+            className="band"
+            d={`${band.map((b, i) => `${i ? 'L' : 'M'}${x(b.age).toFixed(1)},${y(b.p90).toFixed(1)}`).join(' ')} ${[...band].reverse().map((b) => `L${x(b.age).toFixed(1)},${y(b.p10).toFixed(1)}`).join(' ')} Z`}
+          />
+        )}
+        {!band && <path d={area} className="area-capital" />}
         <path d={liquidLine} className="line-capital" />
         {showTotal && <path d={line(total)} className="line-total" />}
         <line x1={rx} x2={rx} y1={M.top - 8} y2={M.top + ih} className="marker" />
@@ -138,6 +145,11 @@ export default function WealthChart({ p, showTotal, events = [] }: { p: Projecti
           <span>
             <i className="key capital" /> Spaargeld en beleggingen <b>{fmtEUR0(h.liquid)}</b>
           </span>
+          {band && hover !== null && (
+            <span className="muted">
+              slecht tot goed beursverloop: {fmtEUR0(band[hover].p10)} – {fmtEUR0(band[hover].p90)}
+            </span>
+          )}
           {events
             .filter((e) => Math.round(e.age) === h.age)
             .map((e) => (
@@ -164,6 +176,11 @@ export default function WealthChart({ p, showTotal, events = [] }: { p: Projecti
         {showTotal && (
           <span>
             <i className="key total" /> Totaal met vastgoed, na aftrek van leningen
+          </span>
+        )}
+        {band && (
+          <span>
+            <i className="key band" /> 8 op de 10 beursverlopen vallen in deze band
           </span>
         )}
         {events.length > 0 && (
@@ -205,37 +222,59 @@ export default function WealthChart({ p, showTotal, events = [] }: { p: Projecti
   );
 }
 
-/** Waar je maandbedrag na je pensioen vandaan komt, tegenover wat je wil. */
-export function IncomeBar({ p, want }: { p: Projection; want: number }) {
-  const parts = [
-    { key: 'state', label: 'Wettelijk pensioen', v: p.income.state },
-    { key: 'capital', label: 'Uit je kapitaal', v: p.income.capital },
-    { key: 'rent', label: 'Huur', v: p.income.rent },
-  ].filter((s) => s.v > 0.5);
-  const sum = parts.reduce((s, x) => s + x.v, 0);
+export interface BarPart {
+  key: string;
+  label: string;
+  v: number;
+}
+
+/** Eén liggende balk: waar het bedrag vandaan komt, tegenover wat nodig is. */
+export function StackBar({ parts, want, wantLabel, extra }: { parts: BarPart[]; want: number; wantLabel: string; extra?: React.ReactNode }) {
+  const shown = parts.filter((s) => s.v > 0.5);
+  const sum = shown.reduce((s, x) => s + x.v, 0);
   const scale = Math.max(sum, want, 1) * 1.02;
   const wantPct = (want / scale) * 100;
   return (
     <div className="income">
       <div className="income-track">
-        <div className="income-bar" role="img" aria-label={`Inkomen per maand: ${parts.map((s) => `${s.label} ${fmtEUR0(s.v)}`).join(', ')}`}>
-          {parts.map((s) => (
+        <div className="income-bar" role="img" aria-label={`Per maand: ${shown.map((s) => `${s.label} ${fmtEUR0(s.v)}`).join(', ')}. ${wantLabel}: ${fmtEUR0(want)}.`}>
+          {shown.map((s) => (
             <div key={s.key} className={`seg-${s.key}`} style={{ width: `${(s.v / scale) * 100}%` }} title={`${s.label}: ${fmtEUR0(s.v)} per maand`} />
           ))}
         </div>
-        <div className="want" style={{ left: `${wantPct}%` }}>
-          <span className={wantPct > 75 ? 'flip' : ''}>Wat je wil · {fmtEUR0(want)}</span>
-        </div>
+        {want > 0 && (
+          <div className="want" style={{ left: `${wantPct}%` }}>
+            <span className={wantPct > 60 ? 'flip' : ''}>
+              {wantLabel} · {fmtEUR0(want)}
+            </span>
+          </div>
+        )}
       </div>
       <div className="legend values">
-        {parts.map((s) => (
+        {shown.map((s) => (
           <span key={s.key}>
             <i className={`key ${s.key}`} /> {s.label} <b>{fmtEUR0(s.v)}</b>
           </span>
         ))}
-        {p.income.loans > 0.5 && <span>Lening die dan nog loopt <b>− {fmtEUR0(p.income.loans)}</b></span>}
-        {parts.length === 0 && <span className="muted">Nog geen inkomsten ingevuld.</span>}
+        {extra}
+        {shown.length === 0 && <span className="muted">Nog niets ingevuld.</span>}
       </div>
     </div>
+  );
+}
+
+/** Waar je maandbedrag na je pensioen vandaan komt, tegenover wat je wil. */
+export function IncomeBar({ p, want }: { p: Projection; want: number }) {
+  return (
+    <StackBar
+      want={want}
+      wantLabel="Wat je wil"
+      parts={[
+        { key: 'state', label: 'Wettelijk pensioen', v: p.income.state },
+        { key: 'capital', label: 'Uit je kapitaal', v: p.income.capital },
+        { key: 'rent', label: 'Huur', v: p.income.rent },
+      ]}
+      extra={p.income.loans > 0.5 ? <span>Lening die dan nog loopt <b>− {fmtEUR0(p.income.loans)}</b></span> : undefined}
+    />
   );
 }

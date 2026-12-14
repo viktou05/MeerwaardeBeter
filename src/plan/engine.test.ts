@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { annuity, byRetireAge, project, realRate } from './engine';
+import { annuity, byRetireAge, project, realRate, simulate } from './engine';
 import { emptyPlan, type Plan } from './types';
 
 const base = (over: Partial<Plan> = {}): Plan => ({ ...emptyPlan(), birthYear: 1986, inflationPct: 0, returnAfterPct: 0, includePortfolio: false, ...over });
@@ -125,5 +125,31 @@ describe('project', () => {
     const t = byRetireAge(base({ pots: [pot], statePension: 1500 }), 2026);
     expect(t.map((x) => x.age)).toEqual([60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70]);
     for (let i = 1; i < t.length; i++) expect(t[i].total).toBeGreaterThan(t[i - 1].total);
+  });
+
+  it('slaagkans: zonder schommeling volgt elke run het verwachte pad', () => {
+    const pot = { id: 'a', kind: 'andere' as const, name: 's', value: 300000, yearly: 0, returnPct: 0, payoutTaxPct: 0 };
+    const ok = simulate(base({ volAfterPct: 0, pots: [pot], statePension: 1500, wantMonthly: 2000 }), 2026, 0, 50)!;
+    expect(ok.success).toBe(1);
+    const p = project(base({ volAfterPct: 0, pots: [pot], statePension: 1500, wantMonthly: 2000 }), 2026)!;
+    expect(ok.band[10].p10).toBeCloseTo(p.rows[10].liquid);
+    expect(ok.band[10].p90).toBeCloseTo(p.rows[10].liquid);
+    const bad = simulate(base({ volAfterPct: 0, pots: [pot], statePension: 1000, wantMonthly: 3000 }), 2026, 0, 50)!;
+    expect(bad.success).toBe(0);
+  });
+
+  it('slaagkans: met schommeling ligt de kans tussen 0 en 1, is herhaalbaar en stijgt met minder uitgeven', () => {
+    const pot = { id: 'a', kind: 'beleggen' as const, name: 's', value: 150000, yearly: 6000, returnPct: 6, payoutTaxPct: 0 };
+    const plan = base({ inflationPct: 2, returnAfterPct: 3, volAfterPct: 6, pots: [pot], statePension: 1500, wantMonthly: 3600 });
+    const a = simulate(plan, 2026)!;
+    const b = simulate(plan, 2026)!;
+    expect(a.success).toBe(b.success);
+    expect(a.success).toBeGreaterThan(0);
+    expect(a.success).toBeLessThan(1);
+    const frugal = simulate({ ...plan, wantMonthly: 2600 }, 2026)!;
+    expect(frugal.success).toBeGreaterThan(a.success);
+    const mid = a.band[20];
+    expect(mid.p10).toBeLessThan(mid.p50);
+    expect(mid.p50).toBeLessThan(mid.p90);
   });
 });

@@ -59,6 +59,48 @@ export interface Fiscal {
   langetermijn: number;
 }
 
+/** Schommeling per jaar (standaardafwijking in %) per soort potje, voor de slaagkans. */
+export const VOLATILITY: Record<PotKind, number> = { sparen: 1, beleggen: 15, pensioensparen: 10, langetermijn: 3, groepsverzekering: 3, vapz: 3, andere: 0 };
+export const PORTFOLIO_VOL = 15;
+
+export type Family = 'gezinslast' | 'alleenstaand' | 'samenwonend';
+
+/** Gegevens voor de pagina Bescherming. Bedragen per maand, tenzij anders vermeld. */
+export interface Protection {
+  employee: boolean;
+  grossMonthly: number;
+  family: Family;
+  partnerIncome: number;
+  /** Wat het gezin per maand nodig heeft als jij niet kan werken. */
+  needDisabled: number;
+  /** Verzekerde rente gewaarborgd inkomen. */
+  insuredDisability: number;
+  /** Eigen cijfers voor de uitkering; leeg = berekend (werknemer) of 0. */
+  ownBenefitYear1?: number;
+  ownBenefitLater?: number;
+  /** Wat het gezin per maand nodig heeft als jij wegvalt. */
+  needSurvivors: number;
+  /** Overlevingspensioen of overgangsuitkering. */
+  survivorPension: number;
+  /** Kapitaal overlijdensdekking (los van schuldsaldo). */
+  deathCover: number;
+  /** Deel van de leningen dat een schuldsaldoverzekering afbetaalt, in %. */
+  loansCoveredPct: number;
+  /** Hoeveel jaar het kapitaal moet meegaan. */
+  years: number;
+}
+
+export const emptyProtection = (): Protection => ({
+  employee: true, grossMonthly: 0, family: 'alleenstaand', partnerIncome: 0, needDisabled: 0, insuredDisability: 0,
+  needSurvivors: 0, survivorPension: 0, deathCover: 0, loansCoveredPct: 100, years: 20,
+});
+
+export interface Scenario {
+  id: string;
+  name: string;
+  plan: PlanCore;
+}
+
 /** Bedragen inkomstenjaar 2026. */
 export const FISCAL_2026 = { psLow: 1050, psLowRate: 0.3, psHigh: 1350, psHighRate: 0.25, lts: 2450, ltsRate: 0.3 };
 
@@ -83,6 +125,10 @@ export interface Plan {
   events: LifeEvent[];
   snapshots: Snapshot[];
   fiscal?: Fiscal;
+  /** Schommeling van je kapitaal na je pensioen, in % per jaar. */
+  volAfterPct: number;
+  protection?: Protection;
+  scenarios: Scenario[];
   /** Afgevinkte documenten op de pagina Bestanden. */
   docsDone: Record<string, boolean>;
 }
@@ -112,6 +158,8 @@ export const emptyPlan = (): Plan => ({
   loans: [],
   events: [],
   snapshots: [],
+  volAfterPct: 6,
+  scenarios: [],
   docsDone: {},
 });
 
@@ -131,3 +179,12 @@ export function demoPlan(): Plan {
     loans: [{ id: 'l1', name: 'Woonkrediet', balance: 215000, ratePct: 2.9, monthly: 1180 }],
   };
 }
+
+/** Het deel van het plan dat een scenario bewaart. */
+export type PlanCore = Pick<Plan, 'birthYear' | 'retireAge' | 'endAge' | 'wantMonthly' | 'statePension' | 'inflationPct' | 'returnAfterPct' | 'volAfterPct' | 'includePortfolio' | 'portfolioReturnPct' | 'pots' | 'properties' | 'loans' | 'events'>;
+
+export const coreOf = (p: Plan): PlanCore => ({
+  birthYear: p.birthYear, retireAge: p.retireAge, endAge: p.endAge, wantMonthly: p.wantMonthly, statePension: p.statePension, inflationPct: p.inflationPct,
+  returnAfterPct: p.returnAfterPct, volAfterPct: p.volAfterPct, includePortfolio: p.includePortfolio, portfolioReturnPct: p.portfolioReturnPct,
+  pots: p.pots, properties: p.properties, loans: p.loans, events: p.events,
+});

@@ -8,6 +8,7 @@ const SECTION_LABEL: Record<Section, string> = {
   tijdlijn: 'Tijdlijn',
   pensioen: 'Pensioen',
   bezit: 'Bezit & schulden',
+  bescherming: 'Bescherming',
   meerwaarde: 'Meerwaardebelasting',
   bestanden: 'Bestanden ophalen',
 };
