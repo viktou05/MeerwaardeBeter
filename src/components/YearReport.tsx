@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Ctx } from '../App';
+import type { Ctx } from '../Meerwaarde';
 import { Card, Help } from './ui';
 import { fmtEUR, fmtNum, fmtDate, signClass } from '../format';
 

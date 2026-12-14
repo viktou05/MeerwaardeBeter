@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Ctx } from '../App';
+import type { Ctx } from '../Meerwaarde';
 import { Card, Help, NumInput, AssetInput } from './ui';
 import { fmtEUR, fmtEUR0 } from '../format';
 import { findOrCreateAsset, uid } from '../store';

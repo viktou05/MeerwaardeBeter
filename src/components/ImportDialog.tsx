@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Ctx } from '../App';
+import type { Ctx } from '../Meerwaarde';
 import { parseImportText, rowsToTrades, fillFx, type ParsedImport, type ImportRow, type StartRow } from '../import/convert';
 import { FIELD_LABELS, parseNumber, type Field } from '../import/csv';
 import { findOrCreateAsset, uid } from '../store';

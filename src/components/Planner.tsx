@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { Ctx } from '../App';
+import type { Ctx } from '../Meerwaarde';
 import { Card, Help, NumInput, Stat } from './ui';
 import { fmtEUR, fmtEUR0, fmtNum, signClass } from '../format';
 import { harvestSuggestion, simulateSale, spreadTable } from '../engine/planner';

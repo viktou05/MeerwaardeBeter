@@ -1,77 +1,124 @@
-import { useMemo, useState } from 'react';
-import { usePersistentData } from './store';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { usePersistentData, normalize } from './store';
 import { runEngine, holdingsFrom, todayISO } from './engine/tax';
-import type { AppData } from './engine/types';
-import Overview from './components/Overview';
-import StartPositions from './components/StartPositions';
-import Transactions from './components/Transactions';
-import Prices from './components/Prices';
-import Planner from './components/Planner';
-import YearReport from './components/YearReport';
-import SettingsPanel from './components/SettingsPanel';
+import { usePlan, normalizePlan } from './plan/store';
+import { project } from './plan/engine';
+import type { Plan } from './plan/types';
+import Meerwaarde from './Meerwaarde';
+import Home from './later/Home';
+import PensionPage from './later/PensionPage';
+import WealthPage from './later/WealthPage';
+import GuidesPage from './later/GuidesPage';
 
-export type Tab = 'overzicht' | 'start' | 'transacties' | 'koersen' | 'planner' | 'jaar' | 'instellingen';
+export type Section = 'tijdlijn' | 'pensioen' | 'bezit' | 'meerwaarde' | 'bestanden';
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'overzicht', label: 'Overzicht' },
-  { id: 'start', label: '1 · Posities 31/12/2025' },
-  { id: 'transacties', label: '2 · Aan- & verkopen' },
-  { id: 'koersen', label: '3 · Koersen' },
-  { id: 'planner', label: 'Planner' },
-  { id: 'jaar', label: 'Aangifte' },
-  { id: 'instellingen', label: 'Instellingen' },
+const SECTIONS: { id: Section; label: string }[] = [
+  { id: 'tijdlijn', label: 'Tijdlijn' },
+  { id: 'pensioen', label: 'Pensioen' },
+  { id: 'bezit', label: 'Bezit & schulden' },
+  { id: 'meerwaarde', label: 'Meerwaardebelasting' },
+  { id: 'bestanden', label: 'Bestanden ophalen' },
 ];
 
-export interface Ctx {
-  data: AppData;
-  update: (fn: (d: AppData) => AppData) => void;
-  engine: ReturnType<typeof runEngine>;
-  holdings: ReturnType<typeof holdingsFrom>;
-  today: string;
-  go: (t: Tab) => void;
+const fromHash = (): Section => {
+  const h = location.hash.replace('#', '') as Section;
+  return SECTIONS.some((s) => s.id === h) ? h : 'tijdlijn';
+};
+
+export interface PlanCtx {
+  plan: Plan;
+  setPlan: (fn: (p: Plan) => Plan) => void;
+  projection: ReturnType<typeof project>;
+  portfolioValue: number;
+  go: (s: Section) => void;
 }
 
 export default function App() {
   const [data, setData, savedAt] = usePersistentData();
-  const [tab, setTab] = useState<Tab>(() => (data.accounts.length === 0 ? 'instellingen' : 'overzicht'));
+  const [plan, setPlanRaw, planSaved] = usePlan();
+  const [section, setSection] = useState<Section>(fromHash);
+  const [msg, setMsg] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const onHash = () => setSection(fromHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  const go = (s: Section) => {
+    location.hash = s;
+    setSection(s);
+    window.scrollTo({ top: 0 });
+  };
+
   const today = todayISO();
   const engine = useMemo(() => runEngine(data), [data]);
   const holdings = useMemo(() => holdingsFrom(data, engine.lots, today), [data, engine, today]);
-  const ctx: Ctx = { data, update: (fn) => setData((d) => fn(structuredClone(d))), engine, holdings, today, go: setTab };
+  const portfolioValue = holdings.reduce((s, h) => s + (h.marketValue ?? 0), 0);
+  const projection = useMemo(() => project(plan, Number(today.slice(0, 4)), portfolioValue), [plan, today, portfolioValue]);
+  const ctx: PlanCtx = { plan, setPlan: (fn) => setPlanRaw((p) => fn(structuredClone(p))), projection, portfolioValue, go };
+
+  const download = () => {
+    const blob = new Blob([JSON.stringify({ later: 1, plan, meerwaarde: data }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `later-backup-${today}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  const upload = async (f: File) => {
+    try {
+      const d = JSON.parse(await f.text());
+      if (d && d.later && d.plan) {
+        setPlanRaw(normalizePlan(d.plan));
+        if (d.meerwaarde) setData(normalize(d.meerwaarde));
+        setMsg('Back-up geladen.');
+      } else if (d && Array.isArray(d.accounts)) {
+        // Back-up van de vroegere aparte Meerwaarde-site.
+        setData(normalize(d));
+        setMsg('Gegevens van de oude Meerwaarde-site geladen.');
+      } else setMsg('Dit bestand is geen back-up van Later of Meerwaarde.');
+    } catch {
+      setMsg('Dit bestand kon niet gelezen worden.');
+    }
+  };
 
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand">
-          <span className="logo" aria-hidden>
-            %
-          </span>
-          <div>
-            <h1>Meerwaarde</h1>
-            <p>Belgische meerwaardebelasting · persoonlijke opvolging</p>
-          </div>
-        </div>
-        <div className="saved">{savedAt ? 'Lokaal bewaard' : 'Niet bewaard (opslag geblokkeerd)'}</div>
+        <button className="wordmark" onClick={() => go('tijdlijn')} aria-label="Later, naar de tijdlijn">
+          later<span>.</span>
+        </button>
+        <nav className="mainnav" aria-label="Onderdelen">
+          {SECTIONS.map((s) => (
+            <button key={s.id} className={section === s.id ? 'active' : ''} aria-current={section === s.id ? 'page' : undefined} onClick={() => go(s.id)}>
+              {s.label}
+            </button>
+          ))}
+        </nav>
       </header>
-      <nav className="tabs" role="tablist">
-        {TABS.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
-            {t.label}
-          </button>
-        ))}
-      </nav>
       <main>
-        {tab === 'overzicht' && <Overview {...ctx} />}
-        {tab === 'start' && <StartPositions {...ctx} />}
-        {tab === 'transacties' && <Transactions {...ctx} />}
-        {tab === 'koersen' && <Prices {...ctx} />}
-        {tab === 'planner' && <Planner {...ctx} />}
-        {tab === 'jaar' && <YearReport {...ctx} />}
-        {tab === 'instellingen' && <SettingsPanel {...ctx} />}
+        {section === 'tijdlijn' && <Home {...ctx} />}
+        {section === 'pensioen' && <PensionPage {...ctx} />}
+        {section === 'bezit' && <WealthPage {...ctx} />}
+        {section === 'meerwaarde' && <Meerwaarde data={data} update={(fn) => setData((d) => fn(structuredClone(d)))} engine={engine} holdings={holdings} today={today} />}
+        {section === 'bestanden' && <GuidesPage {...ctx} />}
       </main>
       <footer className="foot">
-        Schatting voor persoonlijk gebruik, geen fiscaal advies. Regels: 10% op gerealiseerde meerwaarden sinds 1/1/2026, vrijstelling
-        €10.000/jaar (+ max. €1.000 overdraagbaar), FIFO, kosten niet aftrekbaar. Je gegevens blijven in deze browser.
+        <div>
+          {savedAt && planSaved ? 'Alles blijft in deze browser bewaard; er gaat niets naar een server.' : 'Opslag in de browser is geblokkeerd: je gegevens gaan verloren als je dit venster sluit.'}{' '}
+          Dit is een schatting voor eigen gebruik, geen financieel of fiscaal advies.
+        </div>
+        <div className="foot-actions">
+          <button className="link" onClick={download}>
+            Back-up downloaden
+          </button>
+          <button className="link" onClick={() => fileRef.current?.click()}>
+            Back-up laden
+          </button>
+          <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ''; }} />
+          {msg && <span role="status">{msg}</span>}
+        </div>
       </footer>
     </div>
   );

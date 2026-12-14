@@ -1,4 +1,4 @@
-import type { Ctx } from '../App';
+import type { Ctx } from '../Meerwaarde';
 import { Card, Stat } from './ui';
 import { fmtEUR, fmtEUR0, fmtNum, fmtDate, signClass } from '../format';
 

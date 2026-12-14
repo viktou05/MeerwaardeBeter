@@ -1,4 +1,4 @@
-import type { Ctx } from '../App';
+import type { Ctx } from '../Meerwaarde';
 import { Card, NumInput } from './ui';
 import { fmtDate, fmtEUR, fmtNum } from '../format';
 import { TOB_PRESETS, type AssetType } from '../engine/types';

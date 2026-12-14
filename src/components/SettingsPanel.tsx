@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Ctx } from '../App';
+import type { Ctx } from '../Meerwaarde';
 import { Card, Help, NumInput } from './ui';
 import { uid, demoData, normalize } from '../store';
 import { emptyData } from '../engine/types';
