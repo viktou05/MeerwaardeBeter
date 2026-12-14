@@ -364,3 +364,25 @@ button.chip { min-height: 32px; }
   /* backdrop-filter zou de vaste navigatie aan de kop vastmaken in plaats van aan het scherm */
   .topbar { backdrop-filter: none; background: none; }
 }
+
+/* ---------- Wat als, fiscale ruimte, eenmalige bedragen ---------- */
+.whatif { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin: 14px 0 10px; }
+.whatif button { flex-direction: column; align-items: flex-start; gap: 1px; background: var(--card); color: var(--text); border-color: var(--line); padding: 10px 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.whatif button:hover { border-color: var(--accent); background: var(--card); }
+.whatif button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.wi-age { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+.wi-total { font-weight: 700; color: var(--ink-strong); }
+.wi-gap { font-size: 0.8rem; color: var(--neg); }
+.whatif button.ok .wi-gap { color: var(--pos); }
+.rooms { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.room { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.room-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.room-head span { color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.meter { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.meter > div { height: 100%; background: var(--accent); border-radius: 4px; }
+.room-foot { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
+.room-foot input.num { width: 120px; }
+.chart .dot-event { fill: var(--ink-strong); stroke: var(--bg); stroke-width: 2; }
+.key.event { background: var(--ink-strong); transform: rotate(45deg) scale(0.8); border-radius: 1px; }
+.numwrap.long input.num, .field .numwrap.long input.num { padding-right: 48px; }
+.numwrap.long input.narrow { width: 100px; }

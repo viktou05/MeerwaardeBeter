@@ -4,8 +4,10 @@ import { NumInput } from '../components/ui';
 import { fmtEUR0 } from '../format';
 import { demoPlan } from '../plan/types';
 import WealthChart, { IncomeBar } from './Chart';
+import { TaxRoom, WhatIf } from './Extras';
 
-export default function Home({ plan, setPlan, projection: p, portfolioValue, go }: PlanCtx) {
+export default function Home(ctx: PlanCtx) {
+  const { plan, setPlan, projection: p, portfolioValue, go } = ctx;
   const [year, setYear] = useState<number | undefined>();
   if (!p) {
     return (
@@ -83,12 +85,16 @@ export default function Home({ plan, setPlan, projection: p, portfolioValue, go 
 
       <section>
         <h2 className="section-title">Je vermogen van nu tot je {p.rows[p.rows.length - 1].age}e</h2>
-        <WealthChart p={p} showTotal={hasProperty} />
+        <WealthChart p={p} showTotal={hasProperty} events={plan.events} />
         <p className="muted small">
           Op je {p.retireAge}e staat er {fmtEUR0(p.capitalAtRetirement)} klaar
           {p.payoutTax > 0.5 ? `, na ${fmtEUR0(p.payoutTax)} afhoudingen bij uitkering` : ''}. Daarna gaat er elk jaar af wat je boven je pensioen en huur wil uitgeven.
         </p>
       </section>
+
+      <WhatIf {...ctx} />
+
+      <TaxRoom {...ctx} />
 
       {todo.length > 0 && (
         <section className="todo">

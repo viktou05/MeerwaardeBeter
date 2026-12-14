@@ -34,6 +34,34 @@ export interface Loan {
   monthly: number;
 }
 
+/** Eenmalig bedrag op een bepaalde leeftijd: erfenis, verkoop, grote uitgave (negatief). */
+export interface LifeEvent {
+  id: string;
+  label: string;
+  age: number;
+  amount: number;
+}
+
+/** Vastgelegde stand van je vermogen op een dag. */
+export interface Snapshot {
+  date: string;
+  liquid: number;
+  property: number;
+  debt: number;
+}
+
+/** Wat je dit jaar al stortte in fiscale spaarformules. */
+export interface Fiscal {
+  year: number;
+  pensioensparen: number;
+  /** Gekozen plafond: 1.050 aan 30% of 1.350 aan 25%. */
+  highCeiling: boolean;
+  langetermijn: number;
+}
+
+/** Bedragen inkomstenjaar 2026. */
+export const FISCAL_2026 = { psLow: 1050, psLowRate: 0.3, psHigh: 1350, psHighRate: 0.25, lts: 2450, ltsRate: 0.3 };
+
 export interface Plan {
   version: 1;
   birthYear?: number;
@@ -52,6 +80,9 @@ export interface Plan {
   pots: Pot[];
   properties: Property[];
   loans: Loan[];
+  events: LifeEvent[];
+  snapshots: Snapshot[];
+  fiscal?: Fiscal;
   /** Afgevinkte documenten op de pagina Bestanden. */
   docsDone: Record<string, boolean>;
 }
@@ -79,6 +110,8 @@ export const emptyPlan = (): Plan => ({
   pots: [],
   properties: [],
   loans: [],
+  events: [],
+  snapshots: [],
   docsDone: {},
 });
 

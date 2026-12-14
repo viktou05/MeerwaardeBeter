@@ -48,7 +48,7 @@ export function NumInput(props: {
   );
   if (!props.unit) return input;
   return (
-    <span className="numwrap">
+    <span className={`numwrap ${props.unit.length > 1 ? 'long' : ''}`}>
       {input}
       <span className="unit" aria-hidden="true">
         {props.unit}

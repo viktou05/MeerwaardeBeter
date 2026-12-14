@@ -78,6 +78,8 @@ export function project(plan: Plan, nowYear: number, portfolioValue = 0): Projec
 
   const pots = plan.pots.map((p) => ({ v: p.value, yearly: p.yearly, r: realRate(p.returnPct, infl), tax: p.payoutTaxPct / 100 }));
   if (plan.includePortfolio && portfolioValue > 0) pots.push({ v: portfolioValue, yearly: 0, r: realRate(plan.portfolioReturnPct, infl), tax: 0 });
+  const eventPot = { v: 0, yearly: 0, r: realRate(plan.portfolioReturnPct, infl), tax: 0 };
+  pots.push(eventPot);
 
   const loans = plan.loans.map((l) => ({ name: l.name, ...loanSchedule(l.balance, l.ratePct, l.monthly, span, infl) }));
   const rent = plan.properties.reduce((s, p) => s + p.rentMonthly, 0);
@@ -95,6 +97,12 @@ export function project(plan: Plan, nowYear: number, portfolioValue = 0): Projec
   for (let t = 0; t <= span; t++) {
     const age = ageNow + t;
     const retired = age >= retireAge;
+    // Eenmalige bedragen: vóór het pensioen belegd aan het portefeuillerendement, erna bij het kapitaal.
+    const oneOff = (plan.events ?? []).filter((e) => Math.round(e.age) === age && (t > 0 || e.age >= ageNow)).reduce((sum, e) => sum + e.amount, 0);
+    if (oneOff !== 0) {
+      if (age > retireAge) capital = Math.max(0, capital + oneOff);
+      else eventPot.v += oneOff;
+    }
     if (age === retireAge) {
       for (const p of pots) {
         payoutTax += p.v * p.tax;
@@ -151,4 +159,16 @@ export function project(plan: Plan, nowYear: number, portfolioValue = 0): Projec
     neverRepaid: loans.filter((l) => l.never).map((l) => l.name),
     loansEndAge,
   };
+}
+
+/** Maandbedrag en verschil voor elke pensioenleeftijd in het bereik. */
+export function byRetireAge(plan: Plan, nowYear: number, portfolioValue = 0, from = 60, to = 70): { age: number; total: number; gap: number }[] {
+  if (!plan.birthYear) return [];
+  const ageNow = nowYear - plan.birthYear;
+  const out: { age: number; total: number; gap: number }[] = [];
+  for (let a = Math.max(from, ageNow); a <= to; a++) {
+    const p = project({ ...plan, retireAge: a }, nowYear, portfolioValue);
+    if (p) out.push({ age: a, total: p.income.total, gap: p.gap });
+  }
+  return out;
 }

@@ -1,14 +1,14 @@
 import type { PlanCtx } from '../App';
 import { NumInput } from '../components/ui';
 import Icon from '../components/Icon';
-import { fmtEUR0 } from '../format';
+import { fmtDate, fmtEUR0 } from '../format';
 import { uid } from '../store';
 import { POT_KINDS, type Loan, type Plan, type Pot, type PotKind, type Property } from '../plan/types';
 
-export default function WealthPage({ plan, setPlan, portfolioValue, go }: PlanCtx) {
-  const edit = <K extends 'pots' | 'properties' | 'loans'>(key: K, id: string, patch: Partial<Plan[K][number]>) =>
+export default function WealthPage({ plan, setPlan, portfolioValue, go, today, projection }: PlanCtx) {
+  const edit = <K extends 'pots' | 'properties' | 'loans' | 'events'>(key: K, id: string, patch: Partial<Plan[K][number]>) =>
     setPlan((d) => ({ ...d, [key]: (d[key] as { id: string }[]).map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
-  const remove = (key: 'pots' | 'properties' | 'loans', id: string) => setPlan((d) => ({ ...d, [key]: (d[key] as { id: string }[]).filter((x) => x.id !== id) }));
+  const remove = (key: 'pots' | 'properties' | 'loans' | 'events', id: string) => setPlan((d) => ({ ...d, [key]: (d[key] as { id: string }[]).filter((x) => x.id !== id) }));
   const addPot = (kind: PotKind) =>
     setPlan((d) => ({ ...d, pots: [...d.pots, { id: uid(), kind, name: POT_KINDS[kind].label, value: 0, yearly: 0, returnPct: POT_KINDS[kind].returnPct, payoutTaxPct: POT_KINDS[kind].payoutTaxPct }] }));
 
@@ -219,6 +219,111 @@ export default function WealthPage({ plan, setPlan, portfolioValue, go }: PlanCt
             Waar vind ik die?
           </button>
         </p>
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Eenmalige bedragen</h2>
+        </div>
+        <p className="muted small">Een erfenis, de verkoop van een pand, een schenking aan je kinderen, een verbouwing. Een uitgave vul je in met een minteken.</p>
+        {plan.events.length > 0 && (
+          <div className="table-wrap">
+            <table className="edit cards">
+              <thead>
+                <tr>
+                  <th>Naam</th>
+                  <th className="r">Op leeftijd</th>
+                  <th className="r">Bedrag</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {plan.events.map((e) => (
+                  <tr key={e.id}>
+                    <td data-label="Naam">
+                      <input className="plain" value={e.label} aria-label="Naam" onChange={(ev) => edit('events', e.id, { label: ev.target.value })} />
+                    </td>
+                    <td className="r" data-label="Op leeftijd">
+                      <NumInput className="narrow" value={e.age} ariaLabel="Op leeftijd" unit="jaar" onChange={(v) => edit('events', e.id, { age: Math.round(v ?? 0) })} />
+                    </td>
+                    <td className="r" data-label="Bedrag">
+                      <NumInput value={e.amount} ariaLabel="Bedrag" unit="€" onChange={(v) => edit('events', e.id, { amount: v ?? 0 })} />
+                    </td>
+                    <td className="r actions">
+                      <button className="icon" aria-label={`${e.label} verwijderen`} onClick={() => remove('events', e.id)}>
+                        <Icon name="x" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="add-row">
+          <button className="chip" onClick={() => setPlan((d) => ({ ...d, events: [...d.events, { id: uid(), label: 'Erfenis', age: Math.max((projection?.ageNow ?? 40) + 10, 50), amount: 0 }] }))}>
+            <Icon name="plus" size={14} /> Eenmalig bedrag
+          </button>
+        </div>
+      </section>
+
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Je stand door de tijd</h2>
+          <button
+            className="secondary"
+            onClick={() =>
+              setPlan((d) => ({
+                ...d,
+                snapshots: [...d.snapshots.filter((x) => x.date !== today), { date: today, liquid: potTotal, property: propTotal, debt: loanTotal }].sort((a, b) => a.date.localeCompare(b.date)),
+              }))
+            }
+          >
+            Stand van vandaag vastleggen
+          </button>
+        </div>
+        {plan.snapshots.length === 0 ? (
+          <p className="muted small">Leg af en toe je stand vast, bijvoorbeeld elk kwartaal. Zo zie je of je vermogen echt groeit zoals de tijdlijn voorspelt.</p>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Datum</th>
+                  <th className="r">Spaargeld en beleggingen</th>
+                  <th className="r">Vastgoed</th>
+                  <th className="r">Leningen</th>
+                  <th className="r">Totaal</th>
+                  <th className="r">Sinds vorige</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {plan.snapshots.map((x, i) => {
+                  const tot = x.liquid + x.property - x.debt;
+                  const prev = i > 0 ? plan.snapshots[i - 1] : undefined;
+                  const diff = prev ? tot - (prev.liquid + prev.property - prev.debt) : undefined;
+                  return (
+                    <tr key={x.date}>
+                      <td className="nowrap">{fmtDate(x.date)}</td>
+                      <td className="r">{fmtEUR0(x.liquid)}</td>
+                      <td className="r">{fmtEUR0(x.property)}</td>
+                      <td className="r">{fmtEUR0(x.debt)}</td>
+                      <td className="r">
+                        <strong>{fmtEUR0(tot)}</strong>
+                      </td>
+                      <td className={`r ${diff === undefined ? '' : diff >= 0 ? 'pos' : 'neg'}`}>{diff === undefined ? '—' : `${diff >= 0 ? '+' : '−'} ${fmtEUR0(Math.abs(diff))}`}</td>
+                      <td className="r">
+                        <button className="icon" aria-label={`Stand van ${fmtDate(x.date)} verwijderen`} onClick={() => setPlan((d) => ({ ...d, snapshots: d.snapshots.filter((y) => y.date !== x.date) }))}>
+                          <Icon name="x" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </div>
   );

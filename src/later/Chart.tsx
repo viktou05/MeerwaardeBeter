@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Projection } from '../plan/engine';
 import { fmtEUR0 } from '../format';
+import type { LifeEvent } from '../plan/types';
 
 const H = 320;
 const M = { top: 28, right: 16, bottom: 30, left: 56 };
@@ -19,7 +20,7 @@ const short = (v: number) => {
 };
 
 /** Vermogen per leeftijd: spaargeld en beleggingen als vlak, totaal met vastgoed als lijn. */
-export default function WealthChart({ p, showTotal }: { p: Projection; showTotal: boolean }) {
+export default function WealthChart({ p, showTotal, events = [] }: { p: Projection; showTotal: boolean; events?: LifeEvent[] }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(720);
   const [hover, setHover] = useState<number | null>(null);
@@ -116,6 +117,11 @@ export default function WealthChart({ p, showTotal }: { p: Projection; showTotal
             </text>
           </g>
         )}
+        {events
+          .filter((e) => e.age >= a0 && e.age <= a1)
+          .map((e) => (
+            <rect key={e.id} x={x(Math.round(e.age)) - 4.5} y={y(rows[Math.round(e.age) - a0].liquid) - 4.5} width={9} height={9} transform={`rotate(45 ${x(Math.round(e.age))} ${y(rows[Math.round(e.age) - a0].liquid)})`} className="dot-event" />
+          ))}
         {h && (
           <g>
             <line x1={x(h.age)} x2={x(h.age)} y1={M.top} y2={M.top + ih} className="cross" />
@@ -132,6 +138,13 @@ export default function WealthChart({ p, showTotal }: { p: Projection; showTotal
           <span>
             <i className="key capital" /> Spaargeld en beleggingen <b>{fmtEUR0(h.liquid)}</b>
           </span>
+          {events
+            .filter((e) => Math.round(e.age) === h.age)
+            .map((e) => (
+              <span key={e.id}>
+                <i className="key event" /> {e.label} <b>{e.amount < 0 ? `− ${fmtEUR0(-e.amount)}` : `+ ${fmtEUR0(e.amount)}`}</b>
+              </span>
+            ))}
           {showTotal && (
             <>
               <span>
@@ -151,6 +164,11 @@ export default function WealthChart({ p, showTotal }: { p: Projection; showTotal
         {showTotal && (
           <span>
             <i className="key total" /> Totaal met vastgoed, na aftrek van leningen
+          </span>
+        )}
+        {events.length > 0 && (
+          <span>
+            <i className="key event" /> Eenmalig bedrag
           </span>
         )}
       </div>

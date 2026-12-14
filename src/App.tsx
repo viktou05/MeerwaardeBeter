@@ -31,6 +31,9 @@ export interface PlanCtx {
   setPlan: (fn: (p: Plan) => Plan) => void;
   projection: ReturnType<typeof project>;
   portfolioValue: number;
+  /** Meerwaardevrijstelling van het lopende jaar. */
+  exemption: { year: number; remaining: number; available: number };
+  today: string;
   go: (s: Section) => void;
 }
 
@@ -57,7 +60,10 @@ export default function App() {
   const holdings = useMemo(() => holdingsFrom(data, engine.lots, today), [data, engine, today]);
   const portfolioValue = holdings.reduce((s, h) => s + (h.marketValue ?? 0), 0);
   const projection = useMemo(() => project(plan, Number(today.slice(0, 4)), portfolioValue), [plan, today, portfolioValue]);
-  const ctx: PlanCtx = { plan, setPlan: (fn) => setPlanRaw((p) => fn(structuredClone(p))), projection, portfolioValue, go };
+  const yNow = Number(today.slice(0, 4));
+  const ey = engine.years.find((x) => x.year === yNow) ?? engine.years[engine.years.length - 1];
+  const exemption = { year: yNow, remaining: ey?.exemptionRemaining ?? 0, available: ey?.exemptionAvailable ?? 0 };
+  const ctx: PlanCtx = { plan, exemption, today, setPlan: (fn) => setPlanRaw((p) => fn(structuredClone(p))), projection, portfolioValue, go };
 
   const download = () => {
     const blob = new Blob([JSON.stringify({ later: 1, plan, meerwaarde: data }, null, 2)], { type: 'application/json' });

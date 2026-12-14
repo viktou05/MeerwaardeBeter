@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { annuity, project, realRate } from './engine';
+import { annuity, byRetireAge, project, realRate } from './engine';
 import { emptyPlan, type Plan } from './types';
 
 const base = (over: Partial<Plan> = {}): Plan => ({ ...emptyPlan(), birthYear: 1986, inflationPct: 0, returnAfterPct: 0, includePortfolio: false, ...over });
@@ -99,5 +99,31 @@ describe('project', () => {
     const p = project(base({ birthYear: 1950, statePension: 1800, wantMonthly: 1800 }), 2026)!;
     expect(p.retireAge).toBe(76);
     expect(p.gap).toBeCloseTo(0);
+  });
+
+  it('telt een eenmalig bedrag vóór het pensioen mee in het kapitaal', () => {
+    const p = project(base({ portfolioReturnPct: 0, events: [{ id: 'e', label: 'erfenis', age: 50, amount: 40000 }] }), 2026)!;
+    expect(p.capitalAtRetirement).toBeCloseTo(40000);
+    expect(p.rows.find((r) => r.age === 49)!.liquid).toBe(0);
+    expect(p.rows.find((r) => r.age === 50)!.liquid).toBeCloseTo(40000);
+  });
+
+  it('telt een eenmalig bedrag na het pensioen bij het kapitaal en negeert het verleden', () => {
+    const p = project(base({ statePension: 2500, wantMonthly: 2500, events: [{ id: 'e', label: 'verkoop', age: 75, amount: 100000 }, { id: 'o', label: 'oud', age: 30, amount: 999 }] }), 2026)!;
+    expect(p.capitalAtRetirement).toBe(0);
+    expect(p.rows.find((r) => r.age === 75)!.liquid).toBeCloseTo(100000);
+  });
+
+  it('een grote uitgave verlaagt het kapitaal', () => {
+    const pot = { id: 'a', kind: 'sparen' as const, name: 's', value: 50000, yearly: 0, returnPct: 0, payoutTaxPct: 0 };
+    const p = project(base({ portfolioReturnPct: 0, pots: [pot], events: [{ id: 'e', label: 'auto', age: 45, amount: -20000 }] }), 2026)!;
+    expect(p.capitalAtRetirement).toBeCloseTo(30000);
+  });
+
+  it('later stoppen geeft een hoger maandbedrag', () => {
+    const pot = { id: 'a', kind: 'beleggen' as const, name: 's', value: 100000, yearly: 3000, returnPct: 0, payoutTaxPct: 0 };
+    const t = byRetireAge(base({ pots: [pot], statePension: 1500 }), 2026);
+    expect(t.map((x) => x.age)).toEqual([60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70]);
+    for (let i = 1; i < t.length; i++) expect(t[i].total).toBeGreaterThan(t[i - 1].total);
   });
 });

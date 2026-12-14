@@ -5,7 +5,7 @@ const KEY = 'later.plan.v1';
 
 export function normalizePlan(d: Partial<Plan>): Plan {
   const e = emptyPlan();
-  return { ...e, ...d, version: 1, pots: d.pots ?? [], properties: d.properties ?? [], loans: d.loans ?? [], docsDone: d.docsDone ?? {} };
+  return { ...e, ...d, version: 1, pots: d.pots ?? [], properties: d.properties ?? [], loans: d.loans ?? [], events: d.events ?? [], snapshots: d.snapshots ?? [], docsDone: d.docsDone ?? {} };
 }
 
 function load(): Plan {
