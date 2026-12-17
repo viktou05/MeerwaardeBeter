@@ -5,8 +5,9 @@ import { INSTITUTIONS, CHECKED_ON } from '../guides/data';
 import { CATEGORY_LABEL, type Category } from '../guides/types';
 
 const SECTION_LABEL: Record<Section, string> = {
-  tijdlijn: 'Tijdlijn',
-  pensioen: 'Pensioen',
+  vermogen: 'Vermogen',
+  tijdlijn: 'Pensioen',
+  pensioen: 'Pensioengegevens',
   bezit: 'Bezit & schulden',
   bescherming: 'Bescherming',
   meerwaarde: 'Meerwaardebelasting',

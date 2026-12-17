@@ -21,7 +21,10 @@ export default function PensionPage({ plan, setPlan, go }: PlanCtx) {
   return (
     <div>
       <div className="page-head">
-        <h1>Pensioen</h1>
+        <button className="link back" onClick={() => go('tijdlijn')}>
+          ← Terug naar je pensioenoverzicht
+        </button>
+        <h1>Pensioengegevens</h1>
         <p>Wanneer je stopt, wat je dan van de overheid krijgt en wat je wil uitgeven. Bedragen netto, per maand.</p>
       </div>
 
@@ -29,7 +32,7 @@ export default function PensionPage({ plan, setPlan, go }: PlanCtx) {
         <h2>Over jou</h2>
         <div className="fields">
           <Field label="Geboortejaar">
-            <NumInput value={plan.birthYear} placeholder="bv. 1992" onChange={(v) => set('birthYear', v && v > 1920 ? Math.round(v) : undefined)} />
+            <NumInput plain value={plan.birthYear} placeholder="bv. 1992" onChange={(v) => set('birthYear', v && v > 1920 ? Math.round(v) : undefined)} />
           </Field>
           <Field label="Pensioenleeftijd" hint="Wettelijk 66 vanaf 2025 en 67 vanaf 2030. Je vroegst mogelijke datum staat op mypension.be.">
             {num('retireAge', 67, 'jaar')}

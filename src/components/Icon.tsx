@@ -4,6 +4,7 @@ const PATHS: Record<string, string[]> = {
   check: ['M20 6 9 17l-5-5'],
   plus: ['M5 12h14', 'M12 5v14'],
   chevron: ['m6 9 6 6 6-6'],
+  vermogen: ['M21.2 15.9A10 10 0 1 1 8 2.8', 'M22 12A10 10 0 0 0 12 2v10z'],
   tijdlijn: ['M22 7l-8.5 8.5-5-5L2 17', 'M16 7h6v6'],
   pensioen: ['M3 21h18', 'M6 17v-6', 'M10 17v-6', 'M14 17v-6', 'M18 17v-6', 'M12 3l8 5H4z'],
   bezit: ['M3 7a2 2 0 0 1 2-2h13v4', 'M3 7v10a2 2 0 0 0 2 2h15v-5', 'M3 7a2 2 0 0 0 2 2h16v5h-4a2.5 2.5 0 0 1 0-5'],

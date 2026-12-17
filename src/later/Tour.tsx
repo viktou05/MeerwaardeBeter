@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { Section } from '../App';
 
 const STEPS: { section: Section; title: string; text: string }[] = [
-  { section: 'tijdlijn', title: 'Tijdlijn: het antwoord', text: 'Hier staat wat je per maand hebt als je stopt met werken, of dat genoeg is, en hoe je vermogen verloopt tot je 90e. Alles wat je elders invult, komt hier samen.' },
-  { section: 'pensioen', title: 'Pensioen: wanneer en hoeveel', text: 'Vul je geboortejaar, je pensioenleeftijd, je wettelijk pensioen en het bedrag dat je later wil uitgeven in. Dat is genoeg voor een eerste antwoord.' },
-  { section: 'bezit', title: 'Bezit & schulden: wat je hebt', text: 'Spaargeld, beleggingen, pensioenpotjes, vastgoed en leningen. Per rij: wat het nu waard is en wat er elk jaar bijkomt. Hier leg je ook je stand vast om je groei te volgen.' },
-  { section: 'bescherming', title: 'Bescherming: als het misloopt', text: 'Wat komt er binnen als je lang ziek wordt of overlijdt, en is dat genoeg voor je gezin? Je ziet meteen hoe groot het gat is.' },
-  { section: 'meerwaarde', title: 'Meerwaardebelasting', text: 'Volg je aan- en verkopen op en zie wat je verschuldigd bent en hoeveel vrijstelling je nog hebt. De waarde van deze portefeuille telt mee in de tijdlijn.' },
+  { section: 'vermogen', title: 'Vermogen: wat je nu hebt', text: 'Je totaal van vandaag, hoe het verdeeld is over spaargeld, ETF’s, aandelen, crypto en de rest, en een schatting van waar je staat tegenover Belgen van jouw leeftijd.' },
+  { section: 'bezit', title: 'Bezit & schulden: invullen', text: 'Spaarrekeningen, pensioenpotjes, vastgoed en leningen. Per rij wat het nu waard is. Hier leg je ook je stand vast om je groei te volgen.' },
+  { section: 'meerwaarde', title: 'Meerwaardebelasting: je beleggingen', text: 'Laad de bestanden van je broker in of vul je aan- en verkopen in. Je ziet wat je verschuldigd bent en je posities tellen mee in je vermogen.' },
+  { section: 'tijdlijn', title: 'Pensioen: voor later', text: 'Wat je per maand hebt als je stopt met werken en of dat genoeg is. Vul je geboortejaar en een paar bedragen in voor een eerste antwoord.' },
+  { section: 'bescherming', title: 'Bescherming: als het misloopt', text: 'Wat komt er binnen als je lang ziek wordt of overlijdt, en is dat genoeg voor wie van je afhangt?' },
   { section: 'bestanden', title: 'Bestanden ophalen', text: 'Weet je een bedrag niet? Hier staat per overheidssite, bank en platform waar je klikt om het juiste document te vinden.' },
 ];
 
@@ -61,12 +61,12 @@ export default function Tour(props: { ask: boolean; section: Section; go: (s: Se
         <button
           onClick={() => {
             if (last) {
-              go('tijdlijn');
+              go('vermogen');
               onClose();
             } else setI(i + 1);
           }}
         >
-          {last ? 'Klaar, naar de tijdlijn' : 'Volgende'}
+          {last ? 'Klaar, naar je vermogen' : 'Volgende'}
         </button>
         {!last && (
           <button className="link" onClick={onClose}>

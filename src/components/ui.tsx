@@ -14,6 +14,8 @@ export function NumInput(props: {
   /** Eenheid die naast het veld staat, bv. € of %. */
   unit?: string;
   id?: string;
+  /** Zonder duizendtallen, bv. voor een jaartal. */
+  plain?: boolean;
 }) {
   const toStr = (v: number | undefined) => (v === undefined ? '' : String(Math.round(v * 1e8) / 1e8).replace('.', ','));
   const [s, setS] = useState(toStr(props.value));
@@ -23,11 +25,11 @@ export function NumInput(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.value]);
   // Buiten focus met duizendtallen (12.000), tijdens het typen de ruwe invoer.
-  const shown = focus || props.value === undefined ? s : pretty.format(props.value);
+  const shown = focus || props.plain || props.value === undefined ? s : pretty.format(props.value);
   const input = (
     <input
       type="text"
-      inputMode="decimal"
+      inputMode={props.plain ? "numeric" : "decimal"}
       id={props.id}
       className={`num ${props.className ?? ''}`}
       value={shown}

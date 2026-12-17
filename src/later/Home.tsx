@@ -24,7 +24,7 @@ export default function Home(ctx: PlanCtx) {
         >
           <label htmlFor="birth">In welk jaar ben je geboren?</label>
           <div className="inline">
-            <NumInput id="birth" value={year} placeholder="bv. 1992" autoFocus onChange={setYear} />
+            <NumInput plain id="birth" value={year} placeholder="bv. 1992" autoFocus onChange={setYear} />
             <button type="submit" disabled={!year || year <= 1920 || year > new Date().getFullYear()}>
               Reken uit
             </button>
@@ -77,6 +77,12 @@ export default function Home(ctx: PlanCtx) {
             <NumInput value={plan.wantMonthly} unit="€" onChange={(v) => setPlan((d) => ({ ...d, wantMonthly: v ?? 0 }))} />
           </label>
         </div>
+        <p className="muted small">
+          <button className="link" onClick={() => go('pensioen')}>
+            Pensioengegevens aanpassen
+          </button>{' '}
+          (wettelijk pensioen, inflatie, rendement na je pensioen)
+        </p>
       </section>
 
       <section>

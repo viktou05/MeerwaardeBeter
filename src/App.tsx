@@ -12,21 +12,25 @@ import WealthPage from './later/WealthPage';
 import GuidesPage from './later/GuidesPage';
 import ProtectionPage from './later/ProtectionPage';
 import Tour from './later/Tour';
+import VermogenPage from './later/VermogenPage';
+import { wealthOf } from './plan/wealth';
+import type { AssetType } from './engine/types';
 
-export type Section = 'tijdlijn' | 'pensioen' | 'bezit' | 'bescherming' | 'meerwaarde' | 'bestanden';
+export type Section = 'vermogen' | 'tijdlijn' | 'pensioen' | 'bezit' | 'bescherming' | 'meerwaarde' | 'bestanden';
 
-const SECTIONS: { id: Section; label: string; short: string }[] = [
-  { id: 'tijdlijn', label: 'Tijdlijn', short: 'Tijdlijn' },
-  { id: 'pensioen', label: 'Pensioen', short: 'Pensioen' },
-  { id: 'bezit', label: 'Bezit & schulden', short: 'Bezit' },
-  { id: 'bescherming', label: 'Bescherming', short: 'Risico' },
-  { id: 'meerwaarde', label: 'Meerwaardebelasting', short: 'Belasting' },
-  { id: 'bestanden', label: 'Bestanden ophalen', short: 'Bestanden' },
+/** Pensioen opent de tijdlijn; de pagina met pensioengegevens hangt daaronder. */
+const SECTIONS: { id: Section; label: string; short: string; icon: string; also?: Section[] }[] = [
+  { id: 'vermogen', label: 'Vermogen', short: 'Vermogen', icon: 'vermogen' },
+  { id: 'tijdlijn', label: 'Pensioen', short: 'Pensioen', icon: 'pensioen', also: ['pensioen'] },
+  { id: 'bezit', label: 'Bezit & schulden', short: 'Bezit', icon: 'bezit' },
+  { id: 'bescherming', label: 'Bescherming', short: 'Risico', icon: 'bescherming' },
+  { id: 'meerwaarde', label: 'Meerwaardebelasting', short: 'Belasting', icon: 'meerwaarde' },
+  { id: 'bestanden', label: 'Bestanden ophalen', short: 'Bestanden', icon: 'bestanden' },
 ];
 
 const fromHash = (): Section => {
   const h = location.hash.replace('#', '') as Section;
-  return SECTIONS.some((s) => s.id === h) ? h : 'tijdlijn';
+  return SECTIONS.some((s) => s.id === h || s.also?.includes(h)) ? h : 'vermogen';
 };
 
 export interface PlanCtx {
@@ -84,6 +88,8 @@ export default function App() {
   const yNow = Number(today.slice(0, 4));
   const ey = engine.years.find((x) => x.year === yNow) ?? engine.years[engine.years.length - 1];
   const exemption = { year: yNow, remaining: ey?.exemptionRemaining ?? 0, available: ey?.exemptionAvailable ?? 0 };
+  const wealth = useMemo(() => wealthOf(plan, data, holdings), [plan, data, holdings]);
+  const setAssetType = (assetId: string, type: AssetType) => setData((d) => ({ ...d, assets: d.assets.map((a) => (a.id === assetId ? { ...a, type } : a)) }));
   const ctx: PlanCtx = { plan, sim, exemption, today, setPlan: (fn) => setPlanRaw((p) => fn(structuredClone(p))), projection, portfolioValue, go };
 
   const download = () => {
@@ -117,20 +123,24 @@ export default function App() {
         Naar de inhoud
       </button>
       <header className="topbar">
-        <button className="wordmark" onClick={() => go('tijdlijn')} aria-label="Later, naar de tijdlijn">
+        <button className="wordmark" onClick={() => go('vermogen')} aria-label="Later, naar je vermogen">
           later<span>.</span>
         </button>
         <nav className="mainnav" aria-label="Onderdelen">
-          {SECTIONS.map((s) => (
-            <button key={s.id} className={section === s.id ? 'active' : ''} aria-current={section === s.id ? 'page' : undefined} onClick={() => go(s.id)}>
-              <Icon name={s.id} size={20} />
+          {SECTIONS.map((s) => {
+            const on = section === s.id || !!s.also?.includes(section);
+            return (
+            <button key={s.id} className={on ? 'active' : ''} aria-current={on ? 'page' : undefined} onClick={() => go(s.id)}>
+              <Icon name={s.icon} size={20} />
               <span className="full">{s.label}</span>
               <span className="short">{s.short}</span>
             </button>
-          ))}
+            );
+          })}
         </nav>
       </header>
       <main id="inhoud" tabIndex={-1}>
+        {section === 'vermogen' && <VermogenPage {...ctx} wealth={wealth} setAssetType={setAssetType} />}
         {section === 'tijdlijn' && <Home {...ctx} />}
         {section === 'pensioen' && <PensionPage {...ctx} />}
         {section === 'bezit' && <WealthPage {...ctx} />}

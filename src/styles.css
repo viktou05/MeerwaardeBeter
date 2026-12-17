@@ -415,3 +415,61 @@ table.scenarios td { vertical-align: middle; }
   .mainnav button { font-size: 0.66rem; padding: 6px 0; }
 }
 @media (max-width: 720px) { table.scenarios.cards tr.current { background: var(--accent-soft); } table.scenarios.cards tr.current td { background: none; } }
+
+/* Vermogen: verdeling per soort. Vaste kleur per soort, gevalideerd op kleurblindheid en tegen beide achtergronden. */
+:root { --w-vastgoed: #f47230; --w-spaargeld: #00b894; --w-pensioen: #257de0; --w-etf: #f2a600; --w-aandelen: #ee7fac; --w-crypto: #6a4ce2; --w-andere: #008a17; }
+@media (prefers-color-scheme: dark) {
+  :root { --w-vastgoed: #e76624; --w-spaargeld: #00a888; --w-pensioen: #338ced; --w-etf: #d28e05; --w-aandelen: #e24d8b; --w-crypto: #9887ef; --w-andere: #0aac23; }
+}
+.w-vastgoed { background: var(--w-vastgoed); }
+.w-spaargeld { background: var(--w-spaargeld); }
+.w-pensioen { background: var(--w-pensioen); }
+.w-etf { background: var(--w-etf); }
+.w-aandelen { background: var(--w-aandelen); }
+.w-crypto { background: var(--w-crypto); }
+.w-andere { background: var(--w-andere); }
+.mix-bar { display: flex; gap: 2px; height: 28px; }
+.mix-bar > div { border-radius: 4px; min-width: 4px; flex-basis: 0; }
+.legend .muted { margin-left: 2px; }
+.mix-table { margin-top: 20px; }
+.soort { display: inline-flex; align-items: center; gap: 8px; }
+.soort .key { flex: none; }
+.soort select { padding: 4px 8px; font-size: 0.9rem; }
+.start-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 26px 0 18px; }
+.vermogen .start-field { margin-top: 4px; }
+.peers { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 14px; }
+.peer { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 22px 6px; }
+.peer h3 { font-size: 0.92rem; font-weight: 600; color: var(--muted); }
+.peer-head { font-size: 1.3rem; font-weight: 750; letter-spacing: -0.01em; color: var(--ink-strong); margin: 4px 0 14px; }
+.strip { position: relative; padding-top: 28px; }
+.strip-you { position: absolute; top: 0; transform: translateX(-50%); font-size: 0.85rem; font-weight: 700; color: var(--accent); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.strip-you.to-left { transform: translateX(calc(-100% + 10px)); }
+.strip-you.to-right { transform: translateX(-10px); }
+.strip-track { position: relative; height: 8px; border-radius: 4px; background: var(--line); }
+.strip-track i { position: absolute; top: -4px; width: 2px; height: 16px; background: var(--muted); opacity: 0.55; transform: translateX(-1px); }
+.strip-track i.mid { opacity: 1; background: var(--text); }
+.strip-track b { position: absolute; top: 50%; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 3px solid var(--card); box-shadow: 0 0 0 1px var(--accent); transform: translate(-50%, -50%); }
+.strip-labels { position: relative; height: 46px; margin-top: 10px; }
+.strip-labels span { position: absolute; transform: translateX(-50%); text-align: center; font-size: 0.8rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.strip-labels span.mid { color: var(--text); font-weight: 600; }
+.strip-labels small { display: block; font-weight: 400; color: var(--muted); }
+.mix-compare { display: grid; grid-template-columns: max-content 1fr; gap: 10px 14px; align-items: center; font-size: 0.85rem; color: var(--muted); }
+.source { margin-top: 32px; max-width: 80ch; }
+.page-head .back { display: inline-block; margin-bottom: 8px; font-size: 0.9rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+@media (max-width: 720px) {
+  .mix-compare { grid-template-columns: 1fr; gap: 4px; }
+  .mix-compare .mix-bar { margin-bottom: 10px; }
+  .soort select { max-width: 100%; }
+}
+.mix-list td { vertical-align: middle; }
+.mix-list .where-sub { display: none; }
+@media (max-width: 720px) {
+  .mix-list .hide-sm { display: none; }
+  .mix-list .where-sub { display: block; font-size: 0.8rem; color: var(--muted); font-weight: 400; }
+  .mix-list td, .mix-list th { padding-left: 6px; padding-right: 6px; }
+  .mix-list td:first-child { padding-left: 0; }
+  .mix-list .soort { gap: 6px; }
+  .mix-list .soort select { padding: 4px 6px; }
+}
+.vermogen .legend + .lead { margin-top: 16px; }
