@@ -44,8 +44,26 @@ export const BE_MIX: Record<'spaargeld' | 'etf' | 'aandelen' | 'pensioen' | 'and
 
 export const groupFor = (age: number) => AGE_GROUPS.find((g) => age >= g.from && age <= g.to) ?? AGE_GROUPS[0];
 
+/** Typische leeftijd van de hoofdpersoon binnen elke groep. In de jongste groep zijn dat vooral dertigers. */
+const GROUP_AGE = [29, 40, 50, 60, 69.5, 81];
+/** Aanname: het midden op je 18e, in euro van nu. De enquête heeft geen cijfers onder 29 jaar. */
+export const START_AGE = 18;
+export const START_VALUE = 3000;
+
+/** Het midden per exacte leeftijd (euro van nu): vloeiend tussen de leeftijdsgroepen, en onder 29 aangroeiend vanaf je 18e. */
+export function medianAt(age: number, kind: 'net' | 'fin'): number {
+  const pts: [number, number][] = [[START_AGE, START_VALUE], ...AGE_GROUPS.map((g, i): [number, number] => [GROUP_AGE[i], (kind === 'net' ? g.net : g.fin) * 1000 * SINCE_2021])];
+  const a = Math.min(Math.max(age, pts[0][0]), pts[pts.length - 1][0]);
+  let i = 0;
+  while (i < pts.length - 2 && a > pts[i + 1][0]) i++;
+  const [a0, v0] = pts[i];
+  const [a1, v1] = pts[i + 1];
+  const t = (a - a0) / (a1 - a0);
+  return v0 * Math.pow(v1 / v0, t);
+}
+
 export interface PeerResult {
-  /** Hoeveel van de 100 gezinnen minder hebben, 0 tot 100. */
+  /** Hoeveel van de 100 minder hebben, 0 tot 100. */
   pct: number;
   /** Bedragen in euro, prijzen van nu. */
   p25: number;
@@ -54,12 +72,12 @@ export interface PeerResult {
 }
 
 /**
- * Plaats een bedrag in de verdeling van een leeftijdsgroep. Per leeftijd kent de enquête enkel de mediaan;
- * de spreiding rond die mediaan nemen we over van alle Belgische gezinnen. Dat is een benadering.
+ * Plaats een bedrag tegenover het midden op een exacte leeftijd. De spreiding rond dat midden nemen we over
+ * van alle Belgische gezinnen. Dat is een benadering.
  */
-export function placeIn(valueEUR: number, kind: 'net' | 'fin', group: AgeGroup): PeerResult {
+export function placeAt(valueEUR: number, kind: 'net' | 'fin', age: number): PeerResult {
   const all = kind === 'net' ? NET_ALL : FIN_ALL;
-  const scale = ((kind === 'net' ? group.net : group.fin) / all[4]) * SINCE_2021 * 1000;
+  const scale = medianAt(age, kind) / all[4];
   const d = all.map((x) => x * scale);
   const at = (p: number) => {
     const i = p / 10 - 1;

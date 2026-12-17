@@ -1,29 +1,107 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { PlanCtx } from '../App';
 import { NumInput } from '../components/ui';
-import type { AssetType } from '../engine/types';
+import type { Asset, AssetType } from '../engine/types';
 import { fmtDate, fmtEUR0 } from '../format';
-import { BE_MIX, groupFor, PEER_SOURCE, peerHeadline, placeIn, SINCE_2021, type PeerResult } from '../plan/peers';
+import { BE_MIX, groupFor, PEER_SOURCE, peerHeadline, placeAt, SINCE_2021, START_AGE, START_VALUE, type PeerResult } from '../plan/peers';
+import { exposureOf, FUNDS, guessProfile, SECTOR_LABEL, type Exposure, type Sector } from '../plan/sectors';
 import { demoPlan } from '../plan/types';
-import { W_CLASSES, type Wealth, type WClass } from '../plan/wealth';
+import { W_CLASSES, type Wealth, type WClass, type WItem } from '../plan/wealth';
 
 const ASSET_TYPES: AssetType[] = ['ETF', 'Fonds', 'Aandeel', 'Obligatie', 'Crypto', 'Andere'];
 const label = (k: WClass) => W_CLASSES.find((c) => c.key === k)!.label;
 const pct = (v: number, total: number) => (total > 0 ? (v / total) * 100 : 0);
 const fmtPct = (p: number) => `${p < 1 && p > 0 ? '<1' : Math.round(p).toLocaleString('nl-BE')}%`;
 
-/** Liggende balk van 100%: per soort een stuk, in de vaste volgorde. */
-function MixBar({ parts, name }: { parts: { key: WClass; v: number }[]; name: string }) {
-  const shown = parts.filter((p) => p.v > 0);
+/* ---------- Taartdiagram ---------- */
+
+function slicePath(c: number, r0: number, r1: number, a0: number, a1: number) {
+  const pt = (r: number, a: number) => `${(c + r * Math.sin(a)).toFixed(2)} ${(c - r * Math.cos(a)).toFixed(2)}`;
+  if (a1 - a0 >= Math.PI * 2 - 1e-6) {
+    // Eén soort: een volle ring in twee helften.
+    return `M ${pt(r1, 0)} A ${r1} ${r1} 0 1 1 ${pt(r1, Math.PI)} A ${r1} ${r1} 0 1 1 ${pt(r1, 0)} M ${pt(r0, 0)} A ${r0} ${r0} 0 1 0 ${pt(r0, Math.PI)} A ${r0} ${r0} 0 1 0 ${pt(r0, 0)} Z`;
+  }
+  const large = a1 - a0 > Math.PI ? 1 : 0;
+  return `M ${pt(r1, a0)} A ${r1} ${r1} 0 ${large} 1 ${pt(r1, a1)} L ${pt(r0, a1)} A ${r0} ${r0} 0 ${large} 0 ${pt(r0, a0)} Z`;
+}
+
+interface Slice {
+  key: WClass;
+  v: number;
+}
+
+/** Taart met een gat in het midden. Elk stuk is te kiezen met muis, tik of toetsenbord. */
+function Donut(props: { parts: Slice[]; size: number; name: string; active?: WClass | null; onActive?: (k: WClass | null) => void; center?: ReactNode }) {
+  const shown = props.parts.filter((p) => p.v > 0);
   const total = shown.reduce((s, p) => s + p.v, 0);
+  const c = props.size / 2;
+  const r1 = c - 8;
+  const r0 = r1 * 0.62;
+  let a = 0;
+  const interactive = !!props.onActive;
   return (
-    <div className="mix-bar" role="img" aria-label={`${name}: ${shown.map((p) => `${label(p.key)} ${fmtPct(pct(p.v, total))}`).join(', ')}`}>
-      {shown.map((p) => (
-        <div key={p.key} className={`w-${p.key}`} style={{ flexGrow: p.v }} title={`${label(p.key)}: ${fmtPct(pct(p.v, total))}`} />
-      ))}
+    <div className="donut" style={{ width: props.size, height: props.size }} onMouseLeave={() => props.onActive?.(null)}>
+      <svg width={props.size} height={props.size} viewBox={`0 0 ${props.size} ${props.size}`} role={interactive ? 'group' : 'img'} aria-label={props.name}>
+        {shown.map((p) => {
+          const a0 = a;
+          a += (p.v / total) * Math.PI * 2;
+          const on = props.active === p.key;
+          const text = `${label(p.key)}: ${fmtEUR0(p.v)}, ${fmtPct(pct(p.v, total))}`;
+          return (
+            <path
+              key={p.key}
+              className={`w-${p.key} ${on ? 'on' : ''} ${props.active && !on ? 'dim' : ''}`}
+              d={slicePath(c, on ? r0 - 2 : r0, on ? r1 + 6 : r1, a0, a)}
+              tabIndex={interactive ? 0 : undefined}
+              role={interactive ? 'button' : undefined}
+              aria-label={text}
+              aria-pressed={interactive ? on : undefined}
+              onMouseEnter={() => props.onActive?.(p.key)}
+              onFocus={() => props.onActive?.(p.key)}
+              onClick={() => props.onActive?.(on ? null : p.key)}
+            >
+              <title>{text}</title>
+            </path>
+          );
+        })}
+      </svg>
+      {props.center && <div className="donut-center">{props.center}</div>}
     </div>
   );
 }
+
+/** Liggende staafjes per sector of thema, in % van het geheel. */
+function Bars({ rows, total }: { rows: { label: string; value: number; muted?: boolean }[]; total: number }) {
+  return (
+    <ul className="bars">
+      {rows.map((r) => (
+        <li key={r.label} className={r.muted ? 'muted' : ''}>
+          <span className="bars-label">{r.label}</span>
+          <span className="bars-track">
+            <span style={{ width: `${Math.max(1, pct(r.value, total))}%` }} />
+          </span>
+          <b>{fmtPct(pct(r.value, total))}</b>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ExposureView({ x, title, funds = true }: { x: Exposure; title: string; funds?: boolean }) {
+  const unknown = x.sectors.find((s) => s.key === 'unknown');
+  return (
+    <>
+      <h3>{title}</h3>
+      <p className="detail-sub">{funds ? 'Per sector, doorgekeken in je fondsen' : 'Per sector'}</p>
+      <Bars rows={x.sectors.map((s) => ({ label: s.label, value: s.value, muted: s.key === 'unknown' || s.key === 'other' }))} total={x.total} />
+      <p className="detail-sub">Waarin</p>
+      <Bars rows={x.themes.map((t) => ({ label: t.label, value: t.value }))} total={x.total} />
+      {unknown && <p className="muted small">Bij “onbekend” kies je in de lijst hieronder waarin het belegt.</p>}
+    </>
+  );
+}
+
+/* ---------- Leeftijdsgenoten ---------- */
 
 /** Waar je staat tussen leeftijdsgenoten: een lat van 0 tot 100 met het midden en de kwartielen. */
 function PeerStrip({ r, you }: { r: PeerResult; you: number }) {
@@ -51,9 +129,97 @@ function PeerStrip({ r, you }: { r: PeerResult; you: number }) {
   );
 }
 
-export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; setAssetType: (assetId: string, t: AssetType) => void }) {
+/** Het midden rond jouw leeftijd als lijn, de middelste helft als band, jij als punt. */
+function AgeCurve({ kind, age, you }: { kind: 'net' | 'fin'; age: number; you: number }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const W = 320;
+  const H = 110;
+  const pad = { t: 10, b: 6 };
+  const lo = Math.max(18, Math.min(age, 85) - 5);
+  const hi = lo + 15;
+  const rows: ({ a: number } & PeerResult)[] = [];
+  for (let a = lo; a <= hi; a++) rows.push({ a, ...placeAt(0, kind, a) });
+  const ymax = Math.max(...rows.map((r) => r.p75), you) * 1.1;
+  const x = (a: number) => ((a - lo) / (hi - lo)) * W;
+  const y = (v: number) => pad.t + (1 - Math.max(0, v) / ymax) * (H - pad.t - pad.b);
+  const line = rows.map((r, i) => `${i ? 'L' : 'M'}${x(r.a).toFixed(1)} ${y(r.p50).toFixed(1)}`).join(' ');
+  const band = `${rows.map((r, i) => `${i ? 'L' : 'M'}${x(r.a).toFixed(1)} ${y(r.p75).toFixed(1)}`).join(' ')} ${[...rows].reverse().map((r) => `L${x(r.a).toFixed(1)} ${y(r.p25).toFixed(1)}`).join(' ')} Z`;
+  const h = hover !== null ? rows.find((r) => r.a === hover) : undefined;
+  const ax = Math.min(hi, Math.max(lo, age));
+  return (
+    <div className="curve">
+      <div className="curve-plot">
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          onPointerMove={(e) => {
+            const b = e.currentTarget.getBoundingClientRect();
+            setHover(Math.min(hi, Math.max(lo, Math.round(lo + ((e.clientX - b.left) / b.width) * (hi - lo)))));
+          }}
+          onPointerLeave={() => setHover(null)}
+        >
+          <path d={band} className="curve-band" />
+          <path d={line} className="curve-line" vectorEffect="non-scaling-stroke" />
+          {h && <line x1={x(h.a)} x2={x(h.a)} y1={0} y2={H} className="curve-hair" vectorEffect="non-scaling-stroke" />}
+        </svg>
+        <span className="curve-you" style={{ left: `${(x(ax) / W) * 100}%`, top: `${(y(you) / H) * 100}%` }} />
+      </div>
+      <div className="curve-axis">
+        <span>{lo} jaar</span>
+        <span>{hi} jaar</span>
+      </div>
+      <div className="curve-read">
+        {h ? (
+          <>
+            Op {h.a} jaar: midden <b>{fmtEUR0(h.p50)}</b>, middelste helft {fmtEUR0(h.p25)} tot {fmtEUR0(h.p75)}
+          </>
+        ) : (
+          <>Lijn: het midden per leeftijd. Band: de middelste helft. Punt: jij. Ga erover voor bedragen.</>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Keuze per belegging ---------- */
+
+function ProfileSelect({ asset, value, onChange }: { asset: Asset; value: string; onChange: (v: string) => void }) {
+  return (
+    <select aria-label={`Waarin ${asset.name} belegt`} value={value} onChange={(e) => onChange(e.target.value)} className={value ? '' : 'unknown'}>
+      <option value="">Onbekend</option>
+      <optgroup label="Fonds of ETF">
+        {FUNDS.map((f) => (
+          <option key={f.id} value={f.id}>
+            {f.label}
+          </option>
+        ))}
+      </optgroup>
+      <optgroup label="Los aandeel: sector">
+        {(Object.keys(SECTOR_LABEL) as Sector[])
+          .filter((s) => s !== 'other')
+          .map((s) => (
+            <option key={s} value={`sector:${s}`}>
+              {SECTOR_LABEL[s]}
+            </option>
+          ))}
+      </optgroup>
+    </select>
+  );
+}
+
+/* ---------- Pagina ---------- */
+
+export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; assets: Asset[]; setAssetType: (assetId: string, t: AssetType) => void }) {
   const { plan, setPlan, go, today, wealth: w, setAssetType } = ctx;
   const [year, setYear] = useState<number | undefined>();
+  const [active, setActive] = useState<WClass | null>(null);
+  // Het detailvak houdt de hoogte van het overzicht, zodat de tabel eronder niet verspringt bij hover.
+  const detailRef = useRef<HTMLDivElement>(null);
+  const [detailH, setDetailH] = useState<number>();
+  useLayoutEffect(() => {
+    if (!active && detailRef.current) setDetailH(detailRef.current.offsetHeight);
+  }, [active, w]);
 
   if (w.items.length === 0 && w.debt === 0) {
     return (
@@ -80,9 +246,22 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; setAssetTy
     );
   }
 
+  const assetOf = (id?: string) => ctx.assets.find((a) => a.id === id);
+  const chosen = (id: string) => {
+    const o = plan.exposure?.[id];
+    if (o === 'unknown') return '';
+    return o ?? (assetOf(id) ? guessProfile(assetOf(id)!) : undefined) ?? '';
+  };
+  const profileOf = (id: string) => chosen(id) || undefined;
+  const setProfile = (id: string, v: string) => setPlan((d) => ({ ...d, exposure: { ...(d.exposure ?? {}), [id]: v || 'unknown' } }));
+  const hasProfile = (it: WItem) => it.assetId && (it.cls === 'etf' || it.cls === 'aandelen');
+
   const assets = w.financial + w.property;
-  const financialParts = W_CLASSES.filter((c) => c.key !== 'vastgoed').map((c) => ({ key: c.key, v: w.byClass.find((b) => b.key === c.key)?.value ?? 0 }));
+  const allParts = W_CLASSES.map((c) => ({ key: c.key, v: w.byClass.find((b) => b.key === c.key)?.value ?? 0 }));
+  const financialParts = allParts.filter((p) => p.key !== 'vastgoed');
   const mine = (k: WClass) => pct(financialParts.find((p) => p.key === k)?.v ?? 0, w.financial);
+  const classItems = (k: WClass) => w.byClass.find((b) => b.key === k)?.items ?? [];
+  const equity = [...classItems('etf'), ...classItems('aandelen')];
 
   const prev = [...plan.snapshots].reverse().find((s) => s.date < today);
   const prevNet = prev ? prev.liquid + prev.property - prev.debt : undefined;
@@ -91,9 +270,27 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; setAssetTy
 
   const age = plan.birthYear ? Number(today.slice(0, 4)) - plan.birthYear : undefined;
   const g = age !== undefined ? groupFor(age) : undefined;
-  const finPeer = g ? placeIn(w.financial, 'fin', g) : undefined;
-  const netPeer = g ? placeIn(w.net, 'net', g) : undefined;
-  const sorted = W_CLASSES.flatMap((c) => w.byClass.find((b) => b.key === c.key)?.items ?? []);
+  const finPeer = age !== undefined ? placeAt(w.financial, 'fin', age) : undefined;
+  const netPeer = age !== undefined ? placeAt(w.net, 'net', age) : undefined;
+  const sorted = W_CLASSES.flatMap((c) => classItems(c.key));
+
+  const activeValue = active ? (allParts.find((p) => p.key === active)?.v ?? 0) : 0;
+  let detail: ReactNode;
+  if (active === 'etf' || active === 'aandelen') {
+    detail = <ExposureView x={exposureOf(classItems(active), profileOf)} title={label(active)} funds={active === 'etf'} />;
+  } else if (active) {
+    detail = (
+      <>
+        <h3>{label(active)}</h3>
+        <p className="detail-sub">Wat erin zit</p>
+        <Bars rows={classItems(active).map((i) => ({ label: i.where ? `${i.name} · ${i.where}` : i.name, value: i.value }))} total={activeValue} />
+      </>
+    );
+  } else if (equity.length > 0) {
+    detail = <ExposureView x={exposureOf(equity, profileOf)} title="Je ETF’s en aandelen samen" />;
+  } else {
+    detail = <p className="muted">Ga over een stuk van de taart, of tik erop, voor wat erin zit.</p>;
+  }
 
   return (
     <div className="home vermogen">
@@ -147,13 +344,39 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; setAssetTy
 
       <section>
         <h2 className="section-title">Hoe het verdeeld is</h2>
-        <MixBar name="Verdeling van je bezit" parts={W_CLASSES.map((c) => ({ key: c.key, v: w.byClass.find((b) => b.key === c.key)?.value ?? 0 }))} />
-        <div className="legend values">
-          {w.byClass.map((c) => (
-            <span key={c.key}>
-              <i className={`key w-${c.key}`} /> {c.label} <b>{fmtEUR0(c.value)}</b> <span className="muted">{fmtPct(pct(c.value, assets))}</span>
-            </span>
-          ))}
+        <div className="donut-wrap">
+          <div>
+            <Donut
+              parts={allParts}
+              size={240}
+              name="Verdeling van je bezit; kies een stuk voor details"
+              active={active}
+              onActive={setActive}
+              center={
+                active ? (
+                  <>
+                    <b>{fmtPct(pct(activeValue, assets))}</b>
+                    <span>{fmtEUR0(activeValue)}</span>
+                  </>
+                ) : (
+                  <>
+                    <b>{fmtEUR0(assets)}</b>
+                    <span>bezit</span>
+                  </>
+                )
+              }
+            />
+            <div className="legend values donut-legend">
+              {w.byClass.map((c) => (
+                <button key={c.key} className={`legend-item ${active === c.key ? 'on' : ''}`} onClick={() => setActive(active === c.key ? null : c.key)} onMouseEnter={() => setActive(c.key)}>
+                  <i className={`key w-${c.key}`} /> {c.label} <b>{fmtEUR0(c.value)}</b> <span className="muted">{fmtPct(pct(c.value, assets))}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="detail" aria-live="polite" ref={detailRef} style={active && detailH ? { minHeight: detailH } : undefined}>
+            {detail}
+          </div>
         </div>
 
         <div className="table-wrap mix-table">
@@ -163,47 +386,46 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; setAssetTy
                 <th>Wat</th>
                 <th className="hide-sm">Waar</th>
                 <th>Soort</th>
+                <th className="hide-sm">Waarin</th>
                 <th className="r">Waarde</th>
                 <th className="r hide-sm">Deel</th>
               </tr>
             </thead>
             <tbody>
-              {sorted.map((it) => (
-                <tr key={it.key}>
-                  <td>
-                    <strong>{it.name}</strong>
-                    {it.noPrice && <span className="muted small"> (geen koers)</span>}
-                    {it.where && <span className="where-sub">{it.where}</span>}
-                  </td>
-                  <td className="hide-sm">{it.where ?? <span className="muted">—</span>}</td>
-                  <td>
-                    <span className="soort">
-                      <i className={`key w-${it.cls}`} />
-                      {it.assetId ? (
-                        <select
-                          aria-label={`Soort van ${it.name}`}
-                          value={it.assetType}
-                          onChange={(e) => setAssetType(it.assetId!, e.target.value as AssetType)}
-                        >
-                          {ASSET_TYPES.map((t) => (
-                            <option key={t} value={t}>
-                              {t === 'ETF' ? 'ETF' : t}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        label(it.cls)
-                      )}
-                    </span>
-                  </td>
-                  <td className="r">
-                    {fmtEUR0(it.value)}
-                  </td>
-                  <td className="r muted hide-sm">
-                    {fmtPct(pct(it.value, assets))}
-                  </td>
-                </tr>
-              ))}
+              {sorted.map((it) => {
+                const asset = assetOf(it.assetId);
+                const sel = hasProfile(it) && asset ? <ProfileSelect asset={asset} value={chosen(asset.id)} onChange={(v) => setProfile(asset.id, v)} /> : null;
+                return (
+                  <tr key={it.key}>
+                    <td>
+                      <strong>{it.name}</strong>
+                      {it.noPrice && <span className="muted small"> (geen koers)</span>}
+                      {it.where && <span className="where-sub">{it.where}</span>}
+                      {sel && <span className="show-sm">{sel}</span>}
+                    </td>
+                    <td className="hide-sm">{it.where ?? <span className="muted">—</span>}</td>
+                    <td>
+                      <span className="soort">
+                        <i className={`key w-${it.cls}`} />
+                        {it.assetId ? (
+                          <select aria-label={`Soort van ${it.name}`} value={it.assetType} onChange={(e) => setAssetType(it.assetId!, e.target.value as AssetType)}>
+                            {ASSET_TYPES.map((t) => (
+                              <option key={t} value={t}>
+                                {t}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          label(it.cls)
+                        )}
+                      </span>
+                    </td>
+                    <td className="hide-sm">{sel ?? <span className="muted">—</span>}</td>
+                    <td className="r">{fmtEUR0(it.value)}</td>
+                    <td className="r muted hide-sm">{fmtPct(pct(it.value, assets))}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -216,13 +438,13 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; setAssetTy
           <button className="link" onClick={() => go('meerwaarde')}>
             Meerwaardebelasting
           </button>
-          . Staat een belegging bij de verkeerde soort, kies dan hierboven de juiste.
+          . Bij “Waarin” kies je per ETF of aandeel waar het in belegt; bekende fondsen en aandelen staan al juist.
         </p>
       </section>
 
       <section>
         <h2 className="section-title">Tegenover leeftijdsgenoten</h2>
-        {!g || age === undefined || !finPeer || !netPeer ? (
+        {age === undefined || !g || !finPeer || !netPeer ? (
           <form
             className="start-field"
             onSubmit={(e) => {
@@ -240,28 +462,28 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; setAssetTy
           </form>
         ) : (
           <>
-            <p className="lead">
-              Vergeleken met Belgische gezinnen waarvan de hoofdpersoon {g.label} is. Een schatting.
-            </p>
+            <p className="lead">Geschat voor Belgen van precies {age} jaar.</p>
             <div className="peers">
               <div className="peer">
                 <h3>Spaargeld en beleggingen</h3>
                 <p className="peer-head">{peerHeadline(finPeer.pct)}</p>
                 <PeerStrip r={finPeer} you={w.financial} />
+                <AgeCurve kind="fin" age={age} you={w.financial} />
               </div>
               <div className="peer">
                 <h3>Netto vermogen, met vastgoed en min leningen</h3>
                 <p className="peer-head">{peerHeadline(netPeer.pct)}</p>
                 <PeerStrip r={netPeer} you={w.net} />
+                <AgeCurve kind="net" age={age} you={w.net} />
               </div>
             </div>
             <p className="sr-only">
-              Spaargeld en beleggingen: jij {fmtEUR0(w.financial)}, het midden van de groep {fmtEUR0(finPeer.p50)}. Netto vermogen: jij {fmtEUR0(w.net)}, het midden {fmtEUR0(netPeer.p50)}.
+              Op {age} jaar ligt het midden voor spaargeld en beleggingen rond {fmtEUR0(finPeer.p50)} en voor netto vermogen rond {fmtEUR0(netPeer.p50)}. Jij hebt {fmtEUR0(w.financial)} en {fmtEUR0(w.net)}.
             </p>
-            {age < 30 && (
+            {age < 29 && (
               <p className="muted small">
-                Je bent {age}. Twintigers die nog thuis wonen, tellen in de enquête niet als apart gezin, en de groep tot 34 jaar bestaat vooral uit dertigers, vaak met een eigen
-                woning. Tegenover andere {age}-jarigen sta je dus waarschijnlijk hoger dan hier.
+                De enquête geeft één cijfer voor iedereen van 16 tot 34 jaar; dat leggen we rond 29 jaar. Daaronder laten we het midden aangroeien van ongeveer {fmtEUR0(START_VALUE)} op je{' '}
+                {START_AGE}e. Dat laatste is een aanname, geen meting.
               </p>
             )}
           </>
@@ -271,11 +493,15 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; setAssetTy
       {w.financial > 0 && (
         <section>
           <h2 className="section-title">Jouw mix tegenover die van Belgische gezinnen</h2>
-          <div className="mix-compare">
-            <span>Jij</span>
-            <MixBar name="Jouw spaargeld en beleggingen" parts={financialParts} />
-            <span>Belgische gezinnen samen</span>
-            <MixBar name="Spaargeld en beleggingen van alle Belgische gezinnen samen" parts={financialParts.map((p) => ({ key: p.key, v: BE_MIX[p.key as keyof typeof BE_MIX] ?? 0 }))} />
+          <div className="donut-pair">
+            <figure>
+              <Donut parts={financialParts} size={160} name="Jouw spaargeld en beleggingen" />
+              <figcaption>Jij</figcaption>
+            </figure>
+            <figure>
+              <Donut parts={financialParts.map((p) => ({ key: p.key, v: BE_MIX[p.key as keyof typeof BE_MIX] ?? 0 }))} size={160} name="Spaargeld en beleggingen van alle Belgische gezinnen samen" />
+              <figcaption>Belgische gezinnen samen</figcaption>
+            </figure>
           </div>
           <div className="legend values">
             {W_CLASSES.filter((c) => c.key !== 'vastgoed' && (mine(c.key) > 0 || (BE_MIX[c.key as keyof typeof BE_MIX] ?? 0) > 0)).map((c) => (
@@ -290,16 +516,18 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; setAssetTy
           <p className="lead">
             Bij jou staat {fmtPct(mine('spaargeld'))} op spaar- en zichtrekeningen, bij Belgische gezinnen samen {fmtPct(BE_MIX.spaargeld)}. In ETF’s en fondsen: {fmtPct(mine('etf'))} tegenover{' '}
             {fmtPct(BE_MIX.etf)}.
-            {g && mine('aandelen') > 0 && <> Losse aandelen heeft maar {Math.round(g.shares)} van de 100 gezinnen in jouw leeftijdsgroep.</>}
+            {g && mine('aandelen') > 0 && <> Losse aandelen heeft maar {Math.round(g.shares)} van de 100 gezinnen in de jongste groep.</>}
           </p>
           <p className="muted small">Per soort: eerst jouw deel, dan dat van alle Belgische gezinnen samen. Vastgoed telt hier niet mee. Crypto houdt de enquête niet apart bij: dat zit bij Andere.</p>
         </section>
       )}
 
       <p className="muted small source">
-        Bron: {PEER_SOURCE}, tabellen voor België. Per leeftijd geeft de enquête enkel het midden; de spreiding daarrond is overgenomen van alle Belgische gezinnen. De bedragen van 2021 zijn met{' '}
-        {Math.round((SINCE_2021 - 1) * 100)}% verhoogd voor de prijsstijging sinds toen. Het gaat om gezinnen, niet om personen.
+        Leeftijdsgenoten: {PEER_SOURCE}, tabellen voor België. De enquête geeft het midden per leeftijdsgroep; per exacte leeftijd trekken we dat vloeiend door, en de spreiding daarrond nemen we over van
+        alle Belgische gezinnen. Bedragen van 2021, met {Math.round((SINCE_2021 - 1) * 100)}% verhoogd voor de prijsstijging sinds toen. Het gaat om gezinnen, niet om personen. Sectoren: bij benadering,
+        volgens de gepubliceerde verdeling van het fonds of de index ({FUNDS.map((f) => f.source).join('; ')}).
       </p>
     </div>
   );
 }
+

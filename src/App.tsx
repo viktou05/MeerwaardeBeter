@@ -140,7 +140,7 @@ export default function App() {
         </nav>
       </header>
       <main id="inhoud" tabIndex={-1}>
-        {section === 'vermogen' && <VermogenPage {...ctx} wealth={wealth} setAssetType={setAssetType} />}
+        {section === 'vermogen' && <VermogenPage {...ctx} wealth={wealth} assets={data.assets} setAssetType={setAssetType} />}
         {section === 'tijdlijn' && <Home {...ctx} />}
         {section === 'pensioen' && <PensionPage {...ctx} />}
         {section === 'bezit' && <WealthPage {...ctx} />}

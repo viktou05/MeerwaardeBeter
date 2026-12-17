@@ -473,3 +473,54 @@ table.scenarios td { vertical-align: middle; }
   .mix-list .soort select { padding: 4px 6px; }
 }
 .vermogen .legend + .lead { margin-top: 16px; }
+
+/* ---------- Vermogen: taart, detail, sectoren, leeftijdscurve ---------- */
+.donut-wrap { display: grid; grid-template-columns: minmax(240px, 300px) 1fr; gap: 32px; align-items: start; margin: 8px 0 24px; }
+.donut { position: relative; margin: 0 auto; }
+.donut svg { display: block; overflow: visible; }
+.donut path { stroke: var(--bg); stroke-width: 2; transition: opacity .15s ease, d .15s ease; outline: none; }
+.donut path[tabindex] { cursor: pointer; }
+.donut path.dim { opacity: .35; }
+.donut path:focus-visible { stroke: var(--text); stroke-width: 2.5; }
+.donut path.w-vastgoed { fill: var(--w-vastgoed); } .donut path.w-spaargeld { fill: var(--w-spaargeld); } .donut path.w-pensioen { fill: var(--w-pensioen); }
+.donut path.w-etf { fill: var(--w-etf); } .donut path.w-aandelen { fill: var(--w-aandelen); } .donut path.w-crypto { fill: var(--w-crypto); } .donut path.w-andere { fill: var(--w-andere); }
+.donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; text-align: center; }
+.donut-center b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.donut-center span { color: var(--muted); font-size: .85rem; }
+.donut-legend { flex-direction: column; align-items: stretch; gap: 2px; margin-top: 16px; }
+.legend-item { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 8px; border-radius: 8px; cursor: pointer; }
+.legend-item b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.legend-item .muted { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+.legend-item:hover, .legend-item.on { background: var(--accent-soft); }
+.legend-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.detail { border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; min-height: 240px; }
+.detail h3 { margin: 0 0 4px; }
+.detail-sub { margin: 14px 0 6px; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bars li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(60px, 1fr) 3.2em; gap: 10px; align-items: center; font-size: .92rem; }
+.bars-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bars-track { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.bars-track span { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.bars li.muted .bars-track span { background: var(--muted); opacity: .6; }
+.bars b { text-align: right; font-variant-numeric: tabular-nums; }
+.mix-list select.unknown { color: var(--muted); }
+.mix-list .show-sm { display: none; }
+.donut-pair { display: flex; gap: 32px; justify-content: center; flex-wrap: wrap; margin: 8px 0 12px; }
+.donut-pair figure { margin: 0; text-align: center; }
+.donut-pair figcaption { margin-top: 8px; font-weight: 600; }
+.curve { position: relative; margin-top: 18px; }
+.curve-plot { position: relative; }
+.curve svg { display: block; width: 100%; height: 110px; touch-action: pan-y; }
+.curve-band { fill: var(--accent); opacity: .12; }
+.curve-line { fill: none; stroke: var(--accent); stroke-width: 2; }
+.curve-hair { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.curve-you { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--bg); pointer-events: none; }
+.curve-axis { display: flex; justify-content: space-between; font-size: .78rem; color: var(--muted); margin-top: 2px; }
+.curve-read { font-size: .85rem; color: var(--muted); margin-top: 4px; min-height: 1.3em; }
+@media (max-width: 760px) {
+  .donut-wrap { grid-template-columns: 1fr; gap: 16px; }
+  .detail { min-height: 0; padding: 14px; }
+  .mix-list .show-sm { display: block; margin-top: 6px; }
+  .mix-list .show-sm select { max-width: 100%; }
+  .bars-label { white-space: normal; overflow: visible; }
+}

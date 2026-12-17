@@ -131,6 +131,8 @@ export interface Plan {
   scenarios: Scenario[];
   /** Afgevinkte documenten op de pagina Bestanden. */
   docsDone: Record<string, boolean>;
+  /** Per effect (id): fonds of sector waarin het belegt, of 'unknown'. Ontbreekt = automatisch geraden. */
+  exposure?: Record<string, string>;
 }
 
 export const POT_KINDS: Record<PotKind, { label: string; returnPct: number; payoutTaxPct: number; hint: string }> = {
