@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { runEngine, holdingsFrom } from './engine/tax';
 import type { AppData } from './engine/types';
+import type { PriceCtl } from './prices';
 import Overview from './components/Overview';
 import StartPositions from './components/StartPositions';
 import Transactions from './components/Transactions';
@@ -28,6 +29,8 @@ export interface Ctx {
   holdings: ReturnType<typeof holdingsFrom>;
   today: string;
   go: (t: Tab) => void;
+  /** Koersen automatisch bijwerken. */
+  prices?: PriceCtl;
 }
 
 /** Het deel Meerwaardebelasting: de vroegere aparte site, nu een onderdeel van Later. */

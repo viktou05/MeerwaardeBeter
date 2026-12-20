@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { priceStatusText, type PriceCtl } from '../prices';
 import type { PlanCtx } from '../App';
 import { NumInput } from '../components/ui';
 import type { Asset, AssetType } from '../engine/types';
@@ -210,8 +211,8 @@ function ProfileSelect({ asset, value, onChange }: { asset: Asset; value: string
 
 /* ---------- Pagina ---------- */
 
-export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; assets: Asset[]; setAssetType: (assetId: string, t: AssetType) => void }) {
-  const { plan, setPlan, go, today, wealth: w, setAssetType } = ctx;
+export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; assets: Asset[]; setAssetType: (assetId: string, t: AssetType) => void; prices?: PriceCtl }) {
+  const { plan, setPlan, go, today, wealth: w, setAssetType, prices } = ctx;
   const [year, setYear] = useState<number | undefined>();
   const [active, setActive] = useState<WClass | null>(null);
   // Het detailvak houdt de hoogte van het overzicht, zodat de tabel eronder niet verspringt bij hover.
@@ -331,14 +332,43 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; assets: As
             </button>
           )}
         </p>
-        {(stale || w.unpriced > 0) && (
+        {prices && (prices.status.at || prices.status.state !== 'idle') ? (
           <p className="muted small">
-            {stale && <>Koersen van {fmtDate(w.priceDate)}. </>}
-            {w.unpriced > 0 && <>{w.unpriced === 1 ? 'Eén positie heeft' : `${w.unpriced} posities hebben`} geen koers: daar staat de aankoopwaarde. </>}
-            <button className="link" onClick={() => go('meerwaarde')}>
-              Koersen bijwerken
-            </button>
+            {priceStatusText(prices.status)}
+            {prices.status.state !== 'busy' && (
+              <>
+                {' · '}
+                <button className="link" onClick={prices.run}>
+                  nu bijwerken
+                </button>
+              </>
+            )}
+            {prices.status.missing && prices.status.missing.length > 0 && prices.status.state !== 'busy' && (
+              <>
+                <br />
+                Geen koers gevonden voor {prices.status.missing.map((m) => m.name).join(', ')}.{' '}
+                <button className="link" onClick={() => go('meerwaarde')}>
+                  Vul ticker of ISIN aan bij Koersen
+                </button>
+              </>
+            )}
+            {w.unpriced > 0 && (
+              <>
+                <br />
+                {w.unpriced === 1 ? 'Eén positie heeft' : `${w.unpriced} posities hebben`} geen koers: daar staat de aankoopwaarde.
+              </>
+            )}
           </p>
+        ) : (
+          (stale || w.unpriced > 0) && (
+            <p className="muted small">
+              {stale && <>Koersen van {fmtDate(w.priceDate)}. </>}
+              {w.unpriced > 0 && <>{w.unpriced === 1 ? 'Eén positie heeft' : `${w.unpriced} posities hebben`} geen koers: daar staat de aankoopwaarde. </>}
+              <button className="link" onClick={() => go('meerwaarde')}>
+                Koersen bijwerken
+              </button>
+            </p>
+          )
         )}
       </section>
 

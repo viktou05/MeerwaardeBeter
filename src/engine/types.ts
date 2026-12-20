@@ -10,9 +10,15 @@ export interface Asset {
   type: AssetType;
   /** TOB-tarief in % (0.12, 0.35, 1.32 of 0 voor crypto). Enkel voor kostenschatting in de planner. */
   tobRate?: number;
-  /** Huidige koers per eenheid in EUR (manueel bijgewerkt). */
+  /** Huidige koers per eenheid in EUR (automatisch opgehaald of manueel ingevuld). */
   currentPrice?: number;
   priceDate?: string; // YYYY-MM-DD
+  /** Symbool waaronder de koers automatisch opgehaald wordt (bv. IWDA.AS of BTC-EUR). Aanpasbaar bij Koersen. */
+  quoteSymbol?: string;
+  /** Beurs of bron van de laatste automatische koers (bv. Amsterdam, Bitvavo). */
+  quoteSource?: string;
+  /** Koers zelf ingevuld: niet automatisch overschrijven. */
+  priceManual?: boolean;
 }
 
 export interface Account {

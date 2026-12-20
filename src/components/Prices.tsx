@@ -2,10 +2,11 @@ import type { Ctx } from '../Meerwaarde';
 import { Card, NumInput } from './ui';
 import { fmtDate, fmtEUR, fmtNum } from '../format';
 import { TOB_PRESETS, type AssetType } from '../engine/types';
+import { priceStatusText } from '../prices';
 
 const TYPES: AssetType[] = ['ETF', 'Aandeel', 'Obligatie', 'Fonds', 'Crypto', 'Andere'];
 
-export default function Prices({ data, update, holdings, today }: Ctx) {
+export default function Prices({ data, update, holdings, today, prices }: Ctx) {
   const held = new Map<string, number>();
   holdings.forEach((h) => held.set(h.assetId, (held.get(h.assetId) ?? 0) + h.quantity));
   const assets = [...data.assets].sort((a, b) => Number(held.has(b.id)) - Number(held.has(a.id)) || a.name.localeCompare(b.name));
@@ -20,9 +21,25 @@ export default function Prices({ data, update, holdings, today }: Ctx) {
     <div className="stack">
       <Card title="Koersen bijwerken">
         <p>
-          Vul af en toe de huidige koers in (in euro per stuk). Meer hoeft niet: de app berekent zelf je latente meerwaarde en wat een verkoop
-          zou kosten. De datum wordt automatisch op vandaag gezet.
+          De koersen worden vanzelf opgehaald als je Later opent (hoogstens om de 3 uur): ETF’s en aandelen via Yahoo Finance (op ISIN of
+          ticker, liefst een notering in euro), crypto via Bitvavo. Vindt de app iets niet, of kiest hij de verkeerde beurs? Vul dan het
+          symbool zelf in, zoals <code>IWDA.AS</code> of <code>VWCE.DE</code> voor Yahoo, of <code>BTC-EUR</code> voor crypto.
+          Vul je zelf een koers in, dan blijft die staan tot je <i>auto</i> weer aanvinkt.
         </p>
+        {prices && (
+          <p className="small">
+            <button onClick={prices.run} disabled={prices.status.state === 'busy'}>
+              {prices.status.state === 'busy' ? 'Bezig…' : 'Koersen nu bijwerken'}
+            </button>{' '}
+            <span className="muted">{priceStatusText(prices.status)}</span>
+            {prices.status.missing && prices.status.missing.length > 0 && (
+              <span className="muted">
+                {' '}
+                · niet gevonden: {prices.status.missing.map((m) => `${m.name} (${m.reason})`).join('; ')}
+              </span>
+            )}
+          </p>
+        )}
         <div className="table-wrap">
           <table className="edit">
             <thead>
@@ -31,6 +48,7 @@ export default function Prices({ data, update, holdings, today }: Ctx) {
                 <th className="r">In bezit</th>
                 <th className="r">Koers nu (€/stuk)</th>
                 <th>Bijgewerkt</th>
+                <th>Automatisch</th>
                 <th className="r">Waarde</th>
                 <th>Soort</th>
                 <th>TOB</th>
@@ -48,9 +66,24 @@ export default function Prices({ data, update, holdings, today }: Ctx) {
                   </td>
                   <td className="r">{fmtNum(held.get(a.id) ?? 0)}</td>
                   <td className="r">
-                    <NumInput value={a.currentPrice} onChange={(v) => set(a.id, { currentPrice: v, priceDate: today })} placeholder="koers" ariaLabel={`Koers ${a.name}`} />
+                    <NumInput value={a.currentPrice} onChange={(v) => set(a.id, { currentPrice: v, priceDate: today, priceManual: true })} placeholder="koers" ariaLabel={`Koers ${a.name}`} />
                   </td>
                   <td className="small">{fmtDate(a.priceDate)}</td>
+                  <td className="small">
+                    <label style={{ display: 'inline-flex', gap: 4, alignItems: 'center', whiteSpace: 'nowrap' }}>
+                      <input type="checkbox" checked={!a.priceManual} onChange={(e) => set(a.id, { priceManual: !e.target.checked })} /> auto
+                    </label>
+                    <div className="sub-inputs">
+                      <input
+                        className="small-input"
+                        placeholder={a.type === 'Crypto' ? 'BTC-EUR' : 'symbool'}
+                        value={a.quoteSymbol ?? ''}
+                        onChange={(e) => set(a.id, { quoteSymbol: e.target.value.trim().toUpperCase() || undefined })}
+                        title="Symbool voor de automatische koers (Yahoo Finance, of MARKT-EUR voor crypto). Leeg = zelf zoeken."
+                      />
+                    </div>
+                    {a.quoteSource && !a.priceManual && <div className="muted">{a.quoteSource}</div>}
+                  </td>
                   <td className="r">{a.currentPrice ? fmtEUR((held.get(a.id) ?? 0) * a.currentPrice) : '—'}</td>
                   <td>
                     <select value={a.type} onChange={(e) => set(a.id, { type: e.target.value })}>

@@ -15,6 +15,7 @@ import Tour from './later/Tour';
 import VermogenPage from './later/VermogenPage';
 import { wealthOf } from './plan/wealth';
 import type { AssetType } from './engine/types';
+import { usePriceRefresh } from './prices';
 
 export type Section = 'vermogen' | 'tijdlijn' | 'pensioen' | 'bezit' | 'bescherming' | 'meerwaarde' | 'bestanden';
 
@@ -82,6 +83,7 @@ export default function App() {
   const today = todayISO();
   const engine = useMemo(() => runEngine(data), [data]);
   const holdings = useMemo(() => holdingsFrom(data, engine.lots, today), [data, engine, today]);
+  const prices = usePriceRefresh(data, setData, holdings, today);
   const portfolioValue = holdings.reduce((s, h) => s + (h.marketValue ?? 0), 0);
   const projection = useMemo(() => project(plan, Number(today.slice(0, 4)), portfolioValue), [plan, today, portfolioValue]);
   const sim = useMemo(() => simulate(plan, Number(today.slice(0, 4)), portfolioValue), [plan, today, portfolioValue]);
@@ -140,12 +142,12 @@ export default function App() {
         </nav>
       </header>
       <main id="inhoud" tabIndex={-1}>
-        {section === 'vermogen' && <VermogenPage {...ctx} wealth={wealth} assets={data.assets} setAssetType={setAssetType} />}
+        {section === 'vermogen' && <VermogenPage {...ctx} wealth={wealth} assets={data.assets} setAssetType={setAssetType} prices={prices} />}
         {section === 'tijdlijn' && <Home {...ctx} />}
         {section === 'pensioen' && <PensionPage {...ctx} />}
         {section === 'bezit' && <WealthPage {...ctx} />}
         {section === 'bescherming' && <ProtectionPage {...ctx} />}
-        {section === 'meerwaarde' && <Meerwaarde data={data} update={(fn) => setData((d) => fn(structuredClone(d)))} engine={engine} holdings={holdings} today={today} />}
+        {section === 'meerwaarde' && <Meerwaarde data={data} update={(fn) => setData((d) => fn(structuredClone(d)))} engine={engine} holdings={holdings} today={today} prices={prices} />}
         {section === 'bestanden' && <GuidesPage {...ctx} />}
       </main>
       <footer className="foot">
