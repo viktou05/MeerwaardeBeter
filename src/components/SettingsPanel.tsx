@@ -166,7 +166,7 @@ export default function SettingsPanel({ data, update, go }: Ctx) {
 
       <Card title="Gegevens">
         <p>
-          Alles wordt enkel in deze browser bewaard; er gaat niets naar een server (alleen bij import in vreemde munt vraagt de app de ECB-wisselkoers op, met enkel munt en datum). Maak regelmatig een back-up, zeker voor je een andere computer
+          Alles wordt enkel in deze browser bewaard. Naar buiten gaat alleen wat nodig is om koersen op te halen: de ISIN of ticker van je effecten (via Tradegate, justETF of Bitvavo; geen aantallen of bedragen), en bij import in vreemde munt munt en datum voor de ECB-wisselkoers. Maak regelmatig een back-up, zeker voor je een andere computer
           of browser gebruikt.
         </p>
         <div className="inline wrap">

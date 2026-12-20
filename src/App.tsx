@@ -152,7 +152,7 @@ export default function App() {
       </main>
       <footer className="foot">
         <div>
-          {savedAt && planSaved ? 'Alles blijft in deze browser bewaard; er gaat niets naar een server.' : 'Opslag in de browser is geblokkeerd: je gegevens gaan verloren als je dit venster sluit.'}{' '}
+          {savedAt && planSaved ? 'Alles blijft in deze browser bewaard. Voor de koersen gaan enkel ISIN’s en tickers naar de server, geen aantallen of bedragen.' : 'Opslag in de browser is geblokkeerd: je gegevens gaan verloren als je dit venster sluit.'}{' '}
           Dit is een schatting voor eigen gebruik, geen financieel of fiscaal advies.
         </div>
         <div className="foot-actions">

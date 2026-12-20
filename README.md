@@ -16,7 +16,7 @@ Bevat de vroegere aparte site *MeerwaardeBeter* als onderdeel **Meerwaardebelast
 
 Bij een eerste bezoek biedt de site een rondleiding van zes stappen aan (ook via de link onderaan).
 
-Alles blijft in de browser (localStorage). Back-up downloaden en laden kan onderaan elke pagina; een back-up van de oude Meerwaarde-site wordt ook herkend.
+Alles blijft in de browser (localStorage). Koersen worden automatisch opgehaald via `api/quotes.js` (Tradegate en justETF op ISIN, Bitvavo voor crypto, Yahoo als laatste poging; geen API-sleutel nodig), bij het openen hoogstens om de 3 uur; daarvoor gaan enkel ISIN’s en tickers naar de server. Back-up downloaden en laden kan onderaan elke pagina; een back-up van de oude Meerwaarde-site wordt ook herkend.
 
 ## Rekenregels van de projectie (`src/plan/engine.ts`)
 
