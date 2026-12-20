@@ -3,6 +3,7 @@ import { Card, NumInput } from './ui';
 import { fmtDate, fmtEUR, fmtNum } from '../format';
 import { TOB_PRESETS, type AssetType } from '../engine/types';
 import { priceStatusText } from '../prices';
+import { ProgressButton } from './Motion';
 
 const TYPES: AssetType[] = ['ETF', 'Aandeel', 'Obligatie', 'Fonds', 'Crypto', 'Andere'];
 
@@ -28,9 +29,9 @@ export default function Prices({ data, update, holdings, today, prices }: Ctx) {
         </p>
         {prices && (
           <p className="small">
-            <button onClick={prices.run} disabled={prices.status.state === 'busy'}>
-              {prices.status.state === 'busy' ? 'Bezig…' : 'Koersen nu bijwerken'}
-            </button>{' '}
+            <ProgressButton busy={prices.status.state === 'busy'} busyLabel="Koersen ophalen…" doneLabel={prices.status.state === 'error' ? 'Lukte niet' : '✓ Bijgewerkt'} onClick={prices.run}>
+              Koersen nu bijwerken
+            </ProgressButton>{' '}
             <span className="muted">{priceStatusText(prices.status)}</span>
             {prices.status.missing && prices.status.missing.length > 0 && (
               <span className="muted">

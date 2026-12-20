@@ -4,6 +4,7 @@ import { Card, Help, NumInput } from './ui';
 import { uid, demoData, normalize } from '../store';
 import { emptyData } from '../engine/types';
 import { BROKERS } from '../import/brokers';
+import { HoldButton } from './Motion';
 
 
 export default function SettingsPanel({ data, update, go }: Ctx) {
@@ -68,9 +69,9 @@ export default function SettingsPanel({ data, update, go }: Ctx) {
                       </label>
                     </td>
                     <td>
-                      <button className="icon" disabled={used(a.id)} title={used(a.id) ? 'Wordt gebruikt' : 'Verwijderen'} onClick={() => update((d) => ({ ...d, accounts: d.accounts.filter((x) => x.id !== a.id) }))}>
+                      <HoldButton className="icon hold-ring" disabled={used(a.id)} title={used(a.id) ? 'Wordt gebruikt' : 'Houd vast om te verwijderen'} aria-label={`Rekening ${a.name} verwijderen`} onConfirm={() => update((d) => ({ ...d, accounts: d.accounts.filter((x) => x.id !== a.id) }))}>
                         ✕
-                      </button>
+                      </HoldButton>
                     </td>
                   </tr>
                 ))}
@@ -178,9 +179,9 @@ export default function SettingsPanel({ data, update, go }: Ctx) {
           <button className="secondary" onClick={() => { if (confirm('Demogegevens laden? Je huidige gegevens worden vervangen.')) { update(() => demoData()); go('overzicht'); } }}>
             Demogegevens laden
           </button>
-          <button className="danger" onClick={() => { if (confirm('Alles wissen? Dit kan niet ongedaan gemaakt worden.')) update(() => emptyData()); }}>
-            Alles wissen
-          </button>
+          <HoldButton className="danger" ms={1500} aria-label="Alles wissen (kan niet ongedaan gemaakt worden)" onConfirm={() => update(() => emptyData())}>
+            Houd vast: alles wissen
+          </HoldButton>
         </div>
         {msg && <p className="muted">{msg}</p>}
       </Card>

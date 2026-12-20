@@ -524,3 +524,38 @@ table.scenarios td { vertical-align: middle; }
   .mix-list .show-sm select { max-width: 100%; }
   .bars-label { white-space: normal; overflow: visible; }
 }
+
+/* ---------- beweging met betekenis (zie components/Motion.tsx) ---------- */
+.hold { position: relative; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.hold:not(.hold-ring) { background-image: linear-gradient(90deg, color-mix(in srgb, var(--neg) 22%, transparent) calc(var(--p, 0) * 100%), transparent 0); }
+.hold.hold-ring::before { content: ''; position: absolute; inset: 0; margin: auto; width: 30px; height: 30px; border-radius: 50%; background: conic-gradient(var(--neg) calc(var(--p, 0) * 360deg), transparent 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); pointer-events: none; }
+.hold.holding { color: var(--neg); }
+.hold-hint { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: var(--card); border: 1px solid var(--line); color: var(--text); font-size: 0.72rem; font-weight: 600; padding: 3px 8px; border-radius: 8px; white-space: nowrap; pointer-events: none; z-index: 5; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); animation: hint-in 0.18s ease-out; }
+@keyframes hint-in { from { opacity: 0; transform: translate(-50%, 4px); } }
+
+.pbtn.is-busy { background-image: linear-gradient(90deg, transparent, color-mix(in srgb, #fff 35%, transparent), transparent); background-size: 45% 100%; background-repeat: no-repeat; animation: pbtn-sweep 1.05s linear infinite; opacity: 1; cursor: progress; }
+.pbtn.is-done .pbtn-label { display: inline-block; animation: pbtn-pop 0.3s ease-out; }
+@keyframes pbtn-sweep { from { background-position: -60% 0; } to { background-position: 160% 0; } }
+@keyframes pbtn-pop { from { transform: scale(0.6); opacity: 0; } }
+
+/* Glijdende markering onder de actieve tab: de voorkant beweegt eerst, de achterkant volgt */
+.tabs { position: relative; }
+@media (min-width: 721px) { .mainnav { position: relative; } }
+.mainnav > button, .tabs > button { position: relative; z-index: 1; }
+.glide { position: absolute; pointer-events: none; z-index: 0; opacity: 0; }
+.mainnav .glide, .tabs .glide { background: var(--accent); border-radius: 2px; }
+.tabs .glide { top: auto !important; bottom: 0; height: 2px !important; }
+.mainnav button.active, .tabs button.active { border-bottom-color: transparent; }
+@media (min-width: 721px) {
+  .mainnav .glide { top: auto !important; bottom: 0; height: 2px !important; }
+}
+@media (max-width: 720px) {
+  .mainnav .glide { background: var(--accent-soft); border-radius: 8px; }
+  .mainnav button.active { background: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glide { transition: none !important; }
+  .pbtn.is-busy { animation: none; background-position: 50% 0; }
+  .pbtn.is-done .pbtn-label, .hold-hint { animation: none; }
+}

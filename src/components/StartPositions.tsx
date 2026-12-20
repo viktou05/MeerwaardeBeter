@@ -4,6 +4,7 @@ import { Card, Help, NumInput, AssetInput } from './ui';
 import { fmtEUR, fmtEUR0 } from '../format';
 import { findOrCreateAsset, uid } from '../store';
 import ImportDialog from './ImportDialog';
+import { HoldButton } from './Motion';
 
 export default function StartPositions(ctx: Ctx) {
   const { data, update, go } = ctx;
@@ -82,9 +83,9 @@ export default function StartPositions(ctx: Ctx) {
                           <NumInput value={p.historicalCostTotal} onChange={(v) => set({ historicalCostTotal: v })} placeholder="—" ariaLabel="Historische aankoopprijs" />
                         </td>
                         <td>
-                          <button className="icon" title="Verwijderen" onClick={() => update((d) => ({ ...d, startPositions: d.startPositions.filter((x) => x.id !== p.id) }))}>
+                          <HoldButton className="icon hold-ring" aria-label="Verwijderen" onConfirm={() => update((d) => ({ ...d, startPositions: d.startPositions.filter((x) => x.id !== p.id) }))}>
                             ✕
-                          </button>
+                          </HoldButton>
                         </td>
                       </tr>
                     );

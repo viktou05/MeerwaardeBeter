@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { PlanCtx } from '../App';
 import { NumInput } from '../components/ui';
 import { demoPlan, emptyPlan, type Plan } from '../plan/types';
+import { HoldButton } from '../components/Motion';
 
 function Field(props: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
@@ -93,9 +94,9 @@ export default function PensionPage({ plan, setPlan, go }: PlanCtx) {
           <button className="secondary" onClick={() => confirm('Je plan vervangen door het voorbeeld?') && setPlan(() => demoPlan())}>
             Voorbeeld laden
           </button>
-          <button className="danger" onClick={() => confirm('Je hele plan wissen? Het deel Meerwaardebelasting blijft staan.') && setPlan(() => emptyPlan())}>
-            Plan wissen
-          </button>
+          <HoldButton className="danger" ms={1500} aria-label="Je hele plan wissen (Meerwaardebelasting blijft)" onConfirm={() => setPlan(() => emptyPlan())}>
+            Houd vast: plan wissen
+          </HoldButton>
         </div>
       </section>
     </div>

@@ -6,6 +6,7 @@ import { findOrCreateAsset, uid } from '../store';
 import { simulateSale } from '../engine/planner';
 import type { Transaction, TxType } from '../engine/types';
 import ImportDialog from './ImportDialog';
+import { HoldButton } from './Motion';
 
 const LAST_ACC = 'meerwaarde.lastAccount';
 const getLastAcc = () => {
@@ -116,9 +117,9 @@ export default function Transactions(ctx: Ctx) {
                         <button className="icon" title="Bewerken" onClick={() => { setEditing(t); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
                           ✎
                         </button>
-                        <button className="icon" title="Verwijderen" onClick={() => update((d) => ({ ...d, transactions: d.transactions.filter((x) => x.id !== t.id) }))}>
+                        <HoldButton className="icon hold-ring" aria-label="Verwijderen" onConfirm={() => update((d) => ({ ...d, transactions: d.transactions.filter((x) => x.id !== t.id) }))}>
                           ✕
-                        </button>
+                        </HoldButton>
                       </td>
                     </tr>
                   );

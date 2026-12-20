@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useGlide } from './components/Motion';
 import type { runEngine, holdingsFrom } from './engine/tax';
 import type { AppData } from './engine/types';
 import type { PriceCtl } from './prices';
@@ -37,13 +38,15 @@ export interface Ctx {
 export default function Meerwaarde(props: Omit<Ctx, 'go'>) {
   const [tab, setTab] = useState<Tab>(() => (props.data.accounts.length === 0 ? 'instellingen' : 'overzicht'));
   const ctx: Ctx = { ...props, go: setTab };
+  const tabsRef = useRef<HTMLElement>(null);
+  useGlide(tabsRef, 'button.active', [tab]);
   return (
     <div>
       <div className="page-head">
         <h1>Meerwaardebelasting</h1>
         <p>10% op gerealiseerde meerwaarden sinds 1/1/2026, met € 10.000 vrijstelling per jaar. Hier volg je op wat je verschuldigd bent.</p>
       </div>
-      <nav className="tabs" role="tablist">
+      <nav className="tabs" role="tablist" ref={tabsRef}>
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
             {t.label}

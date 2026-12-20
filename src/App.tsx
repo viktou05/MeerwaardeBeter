@@ -16,6 +16,7 @@ import VermogenPage from './later/VermogenPage';
 import { wealthOf } from './plan/wealth';
 import type { AssetType } from './engine/types';
 import { usePriceRefresh } from './prices';
+import { useGlide } from './components/Motion';
 
 export type Section = 'vermogen' | 'tijdlijn' | 'pensioen' | 'bezit' | 'bescherming' | 'meerwaarde' | 'bestanden';
 
@@ -84,6 +85,8 @@ export default function App() {
   const engine = useMemo(() => runEngine(data), [data]);
   const holdings = useMemo(() => holdingsFrom(data, engine.lots, today), [data, engine, today]);
   const prices = usePriceRefresh(data, setData, holdings, today);
+  const navRef = useRef<HTMLElement>(null);
+  useGlide(navRef, 'button.active', [section]);
   const portfolioValue = holdings.reduce((s, h) => s + (h.marketValue ?? 0), 0);
   const projection = useMemo(() => project(plan, Number(today.slice(0, 4)), portfolioValue), [plan, today, portfolioValue]);
   const sim = useMemo(() => simulate(plan, Number(today.slice(0, 4)), portfolioValue), [plan, today, portfolioValue]);
@@ -128,7 +131,7 @@ export default function App() {
         <button className="wordmark" onClick={() => go('vermogen')} aria-label="Later, naar je vermogen">
           later<span>.</span>
         </button>
-        <nav className="mainnav" aria-label="Onderdelen">
+        <nav className="mainnav" aria-label="Onderdelen" ref={navRef}>
           {SECTIONS.map((s) => {
             const on = section === s.id || !!s.also?.includes(section);
             return (

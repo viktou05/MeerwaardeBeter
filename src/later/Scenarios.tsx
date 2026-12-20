@@ -5,6 +5,7 @@ import { fmtEUR0 } from '../format';
 import { project, simulate } from '../plan/engine';
 import { coreOf, type Plan } from '../plan/types';
 import { uid } from '../store';
+import { HoldButton } from '../components/Motion';
 
 /** Bewaarde varianten van je plan, naast elkaar. */
 export default function Scenarios({ plan, setPlan, portfolioValue, today, projection, sim }: PlanCtx) {
@@ -83,9 +84,9 @@ export default function Scenarios({ plan, setPlan, portfolioValue, today, projec
                         >
                           Laden
                         </button>
-                        <button className="icon" aria-label={`${r.name} verwijderen`} onClick={() => setPlan((d) => ({ ...d, scenarios: d.scenarios.filter((x) => x.id !== r.id) }))}>
+                        <HoldButton className="icon hold-ring" aria-label={`${r.name} verwijderen`} onConfirm={() => setPlan((d) => ({ ...d, scenarios: d.scenarios.filter((x) => x.id !== r.id) }))}>
                           <Icon name="x" />
-                        </button>
+                        </HoldButton>
                       </>
                     )}
                   </td>

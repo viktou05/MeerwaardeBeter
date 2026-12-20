@@ -4,6 +4,7 @@ import Icon from '../components/Icon';
 import { fmtDate, fmtEUR0 } from '../format';
 import { uid } from '../store';
 import { POT_KINDS, type Loan, type Plan, type Pot, type PotKind, type Property } from '../plan/types';
+import { HoldButton } from '../components/Motion';
 
 export default function WealthPage({ plan, setPlan, portfolioValue, go, today, projection }: PlanCtx) {
   const edit = <K extends 'pots' | 'properties' | 'loans' | 'events'>(key: K, id: string, patch: Partial<Plan[K][number]>) =>
@@ -79,9 +80,9 @@ export default function WealthPage({ plan, setPlan, portfolioValue, go, today, p
                       <NumInput className="narrow" value={p.payoutTaxPct} ariaLabel="Af bij uitkering" unit="%" onChange={(v) => edit('pots', p.id, { payoutTaxPct: v ?? 0 })} />
                     </td>
                     <td className="r actions">
-                      <button className="icon" aria-label={`${p.name} verwijderen`} onClick={() => remove('pots', p.id)}>
+                      <HoldButton className="icon hold-ring" aria-label={`${p.name} verwijderen`} onConfirm={() => remove('pots', p.id)}>
                         <Icon name="x" />
-                      </button>
+                      </HoldButton>
                     </td>
                   </tr>
                 ))}
@@ -147,9 +148,9 @@ export default function WealthPage({ plan, setPlan, portfolioValue, go, today, p
                       <NumInput value={p.rentMonthly} ariaLabel="Huur per maand" unit="€" onChange={(v) => edit('properties', p.id, { rentMonthly: v ?? 0 })} />
                     </td>
                     <td className="r actions">
-                      <button className="icon" aria-label={`${p.name} verwijderen`} onClick={() => remove('properties', p.id)}>
+                      <HoldButton className="icon hold-ring" aria-label={`${p.name} verwijderen`} onConfirm={() => remove('properties', p.id)}>
                         <Icon name="x" />
-                      </button>
+                      </HoldButton>
                     </td>
                   </tr>
                 ))}
@@ -198,9 +199,9 @@ export default function WealthPage({ plan, setPlan, portfolioValue, go, today, p
                       <NumInput value={l.monthly} ariaLabel="Maandlast" unit="€" onChange={(v) => edit('loans', l.id, { monthly: v ?? 0 })} />
                     </td>
                     <td className="r actions">
-                      <button className="icon" aria-label={`${l.name} verwijderen`} onClick={() => remove('loans', l.id)}>
+                      <HoldButton className="icon hold-ring" aria-label={`${l.name} verwijderen`} onConfirm={() => remove('loans', l.id)}>
                         <Icon name="x" />
-                      </button>
+                      </HoldButton>
                     </td>
                   </tr>
                 ))}
@@ -249,9 +250,9 @@ export default function WealthPage({ plan, setPlan, portfolioValue, go, today, p
                       <NumInput value={e.amount} ariaLabel="Bedrag" unit="€" onChange={(v) => edit('events', e.id, { amount: v ?? 0 })} />
                     </td>
                     <td className="r actions">
-                      <button className="icon" aria-label={`${e.label} verwijderen`} onClick={() => remove('events', e.id)}>
+                      <HoldButton className="icon hold-ring" aria-label={`${e.label} verwijderen`} onConfirm={() => remove('events', e.id)}>
                         <Icon name="x" />
-                      </button>
+                      </HoldButton>
                     </td>
                   </tr>
                 ))}
@@ -313,9 +314,9 @@ export default function WealthPage({ plan, setPlan, portfolioValue, go, today, p
                       </td>
                       <td className={`r ${diff === undefined ? '' : diff >= 0 ? 'pos' : 'neg'}`}>{diff === undefined ? '—' : `${diff >= 0 ? '+' : '−'} ${fmtEUR0(Math.abs(diff))}`}</td>
                       <td className="r">
-                        <button className="icon" aria-label={`Stand van ${fmtDate(x.date)} verwijderen`} onClick={() => setPlan((d) => ({ ...d, snapshots: d.snapshots.filter((y) => y.date !== x.date) }))}>
+                        <HoldButton className="icon hold-ring" aria-label={`Stand van ${fmtDate(x.date)} verwijderen`} onConfirm={() => setPlan((d) => ({ ...d, snapshots: d.snapshots.filter((y) => y.date !== x.date) }))}>
                           <Icon name="x" />
-                        </button>
+                        </HoldButton>
                       </td>
                     </tr>
                   );
