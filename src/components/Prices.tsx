@@ -21,9 +21,9 @@ export default function Prices({ data, update, holdings, today, prices }: Ctx) {
     <div className="stack">
       <Card title="Koersen bijwerken">
         <p>
-          De koersen worden vanzelf opgehaald als je Later opent (hoogstens om de 3 uur): ETF’s en aandelen via Yahoo Finance (op ISIN of
-          ticker, liefst een notering in euro), crypto via Bitvavo. Vindt de app iets niet, of kiest hij de verkeerde beurs? Vul dan het
-          symbool zelf in, zoals <code>IWDA.AS</code> of <code>VWCE.DE</code> voor Yahoo, of <code>BTC-EUR</code> voor crypto.
+          De koersen worden vanzelf opgehaald als je Later opent (hoogstens om de 3 uur): ETF’s en aandelen op ISIN via Tradegate (in euro;
+          voor ETF’s anders via justETF), crypto via Bitvavo. Vindt de app iets niet? Vul dan de ISIN in, of zelf een symbool: een
+          Yahoo-symbool zoals <code>IWDA.AS</code>, of <code>BTC-EUR</code> voor crypto.
           Vul je zelf een koers in, dan blijft die staan tot je <i>auto</i> weer aanvinkt.
         </p>
         {prices && (

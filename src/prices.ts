@@ -62,13 +62,13 @@ export function usePriceRefresh(data: AppData, setData: (fn: (d: AppData) => App
       });
       const body = await r.json();
       if (!r.ok || !body.ok) throw new Error(body?.error || `HTTP ${r.status}`);
-      const quotes: Record<string, { price: number; symbol: string; exchange?: string }> = body.quotes || {};
+      const quotes: Record<string, { price: number; symbol?: string; exchange?: string }> = body.quotes || {};
       setData((d) => ({
         ...d,
         assets: d.assets.map((a) => {
           const q = quotes[a.id];
           if (!q || a.priceManual) return a;
-          return { ...a, currentPrice: Math.round(q.price * 1e6) / 1e6, priceDate: today, quoteSymbol: q.symbol, quoteSource: q.exchange };
+          return { ...a, currentPrice: Math.round(q.price * 1e6) / 1e6, priceDate: today, quoteSymbol: q.symbol ?? a.quoteSymbol, quoteSource: q.exchange };
         }),
       }));
       const missing = Object.entries((body.missing || {}) as Record<string, string>).map(([id, reason]) => ({ id, reason, name: assets.find((a) => a.id === id)?.name ?? id }));

@@ -1,5 +1,6 @@
 // Actuele koersen in euro, zonder API-sleutel.
-//   ETF's, aandelen, fondsen: Yahoo Finance (zoeken op ISIN, ticker of naam; liefst een notering in euro)
+//   ETF's en aandelen met ISIN: Tradegate (Berlijnse beurs, koers in euro), voor ETF's daarna justETF
+//   Zonder ISIN of niet gevonden: Yahoo Finance (blokkeert servers soms, dus alleen als laatste poging)
 //   Crypto: publieke koersen van Bitvavo (MARKT-EUR)
 // POST /api/quotes  { items: [{ id, isin?, ticker?, name?, type, symbol? }] }
 // GET  /api/quotes?isin=…&ticker=…&name=…&type=…&symbol=…   (één effect, om te testen)
@@ -24,6 +25,35 @@ async function getJSON(url) {
   const r = await fetch(url, { headers: UA });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.json();
+}
+
+const ISIN_RE = /^[A-Z]{2}[A-Z0-9]{9}[0-9]$/;
+const num = (v) => (typeof v === 'number' ? v : Number(String(v ?? '').replace(/\s/g, '').replace(',', '.')));
+
+// Tradegate: laatste koers (of midden van bied/laat) in euro, op ISIN
+async function tradegate(isin) {
+  const r = await getJSON(`https://www.tradegatebsx.com/refresh.php?isin=${isin}`);
+  const last = num(r?.last);
+  const bid = num(r?.bid);
+  const ask = num(r?.ask);
+  const price = last > 0 ? last : bid > 0 && ask > 0 ? (bid + ask) / 2 : num(r?.close);
+  if (!(price > 0)) throw new Error('geen koers bij Tradegate');
+  return { price, currency: 'EUR', exchange: 'Tradegate', source: 'Tradegate', time: new Date().toISOString() };
+}
+
+// justETF: laatste koers van een ETF in euro, op ISIN
+async function justetf(isin) {
+  const r = await fetch(`https://www.justetf.com/api/etfs/${isin}/quote?locale=en&currency=EUR`, { headers: UA });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const text = await r.text();
+  let price;
+  try {
+    price = num(JSON.parse(text)?.latestQuote?.raw);
+  } catch {
+    price = num(text.match(/<latestQuote>\s*<raw>([\d.]+)<\/raw>/)?.[1]);
+  }
+  if (!(price > 0)) throw new Error('geen koers bij justETF');
+  return { price, currency: 'EUR', exchange: 'justETF', source: 'justETF', time: new Date().toISOString() };
 }
 
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -122,11 +152,34 @@ async function quoteOne(it) {
     if (!(p > 0)) return { error: `${t} niet gevonden bij Bitvavo` };
     return { price: p, symbol: `${t}-EUR`, currency: 'EUR', exchange: 'Bitvavo', source: 'Bitvavo', time: new Date().toISOString() };
   }
-  const res = await resolveSymbol(it);
-  if (!res) return { error: 'niet gevonden: vul een ISIN of ticker in' };
-  const c = await chart(res.symbol);
-  const price = await toEUR(c.price, c.currency);
-  return { price, symbol: res.symbol, currency: c.currency, exchange: c.exchange, name: c.name || res.name, found: res.how, source: 'Yahoo Finance', time: c.time };
+  // Een zelf ingevuld symbool dat een ISIN is, telt als ISIN
+  const isin = it.symbol && ISIN_RE.test(it.symbol) ? it.symbol : it.isin && ISIN_RE.test(it.isin) ? it.isin : undefined;
+  const yahooSymbol = it.symbol && !ISIN_RE.test(it.symbol) ? it.symbol : undefined;
+  const errors = [];
+  if (isin && !yahooSymbol) {
+    try {
+      return await tradegate(isin);
+    } catch {
+      errors.push('niet bij Tradegate');
+    }
+    if (it.type === 'ETF' || it.type === 'Fonds' || /^(IE|LU)/.test(isin)) {
+      try {
+        return await justetf(isin);
+      } catch {
+        errors.push('niet bij justETF');
+      }
+    }
+  }
+  try {
+    const res = await resolveSymbol({ ...it, isin, symbol: yahooSymbol });
+    if (!res) throw new Error(isin ? 'niet gevonden' : 'niet gevonden: vul een ISIN in');
+    const c = await chart(res.symbol);
+    const price = await toEUR(c.price, c.currency);
+    return { price, symbol: res.symbol, currency: c.currency, exchange: c.exchange, name: c.name || res.name, found: res.how, source: 'Yahoo Finance', time: c.time };
+  } catch (e) {
+    errors.push(/429/.test(e.message) ? 'Yahoo blokkeert even' : e.message);
+    return { error: isin ? errors.join(', ') : 'geen ISIN: vul de ISIN in (of een Yahoo-symbool zoals IWDA.AS)' };
+  }
 }
 
 async function pool(items, n, fn) {
