@@ -80,6 +80,10 @@ export interface Settings {
   /** Laatste verkoopdatum waarop de hogere historische aanschaffingswaarde nog mag gebruikt worden. */
   historicalCostDeadline: string; // '2030-12-31'
   fifoScope: FifoScope;
+  /** De gebruiker koos de FIFO-regel zelf in Instellingen (dan zet de app ze niet meer om). */
+  fifoChosen?: boolean;
+  /** Eenmalige melding: de app zette FIFO om van "alle rekeningen samen" naar "per rekening". */
+  fifoNotice?: boolean;
   /** Standaard makelaarsloon per order voor de planner. */
   defaultOrderFee: number;
   /** Standaard spread in % voor de planner. */
@@ -101,7 +105,7 @@ export const DEFAULT_SETTINGS: Settings = {
   carryPerYear: 1000,
   carryYears: 5,
   historicalCostDeadline: '2030-12-31',
-  fifoScope: 'belastingplichtige',
+  fifoScope: 'rekening',
   defaultOrderFee: 2,
   defaultSpreadPct: 0.1,
 };

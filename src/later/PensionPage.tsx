@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { PlanCtx } from '../App';
 import { NumInput } from '../components/ui';
-import { demoPlan, emptyPlan, type Plan } from '../plan/types';
+import { emptyPlan, type Plan } from '../plan/types';
 import { HoldButton } from '../components/Motion';
 
 function Field(props: { label: string; hint?: ReactNode; children: ReactNode }) {
@@ -14,7 +14,8 @@ function Field(props: { label: string; hint?: ReactNode; children: ReactNode }) 
   );
 }
 
-export default function PensionPage({ plan, setPlan, go }: PlanCtx) {
+export default function PensionPage(ctx: PlanCtx) {
+  const { plan, setPlan, go } = ctx;
   const set = <K extends keyof Plan>(k: K, v: Plan[K]) => setPlan((d) => ({ ...d, [k]: v }));
   const num = (k: 'retireAge' | 'endAge' | 'wantMonthly' | 'statePension' | 'inflationPct' | 'returnAfterPct' | 'volAfterPct', fallback: number, unit?: string) => (
     <NumInput value={plan[k]} unit={unit} onChange={(v) => set(k, v ?? fallback)} />
@@ -91,7 +92,7 @@ export default function PensionPage({ plan, setPlan, go }: PlanCtx) {
       <section className="panel quiet">
         <h2>Gegevens</h2>
         <div className="card-actions">
-          <button className="secondary" onClick={() => confirm('Je plan vervangen door het voorbeeld?') && setPlan(() => demoPlan())}>
+          <button className="secondary" onClick={() => confirm('Je plan en je portefeuille vervangen door het voorbeeld?') && ctx.loadDemo()}>
             Voorbeeld laden
           </button>
           <HoldButton className="danger" ms={1500} aria-label="Je hele plan wissen (Meerwaardebelasting blijft)" onConfirm={() => setPlan(() => emptyPlan())}>

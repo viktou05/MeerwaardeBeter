@@ -114,6 +114,21 @@ async function chart(symbol) {
   return { price, currency: m.currency, exchange: m.fullExchangeName || m.exchangeName, time: m.regularMarketTime ? new Date(m.regularMarketTime * 1000).toISOString() : null, name: m.longName || m.shortName };
 }
 
+// Wisselkoersen en cryptokoersen worden kort onthouden (één minuut), zodat één verzoek met veel effecten
+// maar één keer ophaalt. Langer niet: een server die wakker blijft zou anders uren oude koersen geven.
+// Een mislukte ophaling wordt niet onthouden.
+const TTL_MS = 60_000;
+function cached(map, key, load) {
+  const hit = map.get(key);
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.value;
+  const value = load();
+  map.set(key, { at: Date.now(), value });
+  value.catch(() => {
+    if (map.get(key)?.value === value) map.delete(key);
+  });
+  return value;
+}
+
 const fxCache = new Map();
 async function toEUR(price, currency) {
   let cur = String(currency || 'EUR');
@@ -124,15 +139,13 @@ async function toEUR(price, currency) {
   }
   cur = cur.toUpperCase();
   if (cur === 'EUR') return p;
-  if (!fxCache.has(cur)) fxCache.set(cur, chart(`EUR${cur}=X`).then((c) => c.price));
-  const perEur = await fxCache.get(cur); // zoveel vreemde munt voor 1 euro
+  const perEur = await cached(fxCache, cur, () => chart(`EUR${cur}=X`).then((c) => c.price)); // zoveel vreemde munt voor 1 euro
   return p / perEur;
 }
 
-let bitvavo = null;
+const bitvavoCache = new Map();
 async function cryptoPrices() {
-  if (!bitvavo) bitvavo = getJSON('https://api.bitvavo.com/v2/ticker/price').then((list) => new Map(list.map((x) => [x.market, Number(x.price)])));
-  return bitvavo;
+  return cached(bitvavoCache, 'all', () => getJSON('https://api.bitvavo.com/v2/ticker/price').then((list) => new Map(list.map((x) => [x.market, Number(x.price)]))));
 }
 
 function cryptoTicker(it) {

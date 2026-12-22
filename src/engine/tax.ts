@@ -6,10 +6,17 @@
 //  - Tot en met 31/12/2030 mag de hogere historische aanschaffingswaarde gebruikt worden,
 //    maar enkel om de meerwaarde te verkleinen (tot nul), niet om een minderwaarde te creëren.
 //  - Kosten en taksen (makelaarsloon, TOB) zijn niet aftrekbaar: winst = verkoopprijs - aankoopprijs.
-//  - Gedeeltelijke verkoop: FIFO (eerst gekocht = eerst verkocht).
+//  - Gedeeltelijke verkoop: FIFO (eerst gekocht = eerst verkocht), per effectenrekening
+//    (circulaire 2026/C/74 van 22/07/2026); over alle rekeningen samen blijft als keuze bestaan.
 //  - Minderwaarden enkel verrekenbaar met meerwaarden van hetzelfde jaar, niet overdraagbaar.
-//  - Vrijstelling per persoon per jaar (2026: 10.000 EUR, geïndexeerd). Onbenut deel tot 1.000 EUR/jaar
-//    overdraagbaar, max. 5 jaar geldig (vrijstelling dus max. 15.000 EUR).
+//  - Vrijstelling per persoon per jaar (2026: 10.000 EUR, geïndexeerd).
+//  - Overdracht: enkel het ongebruikte deel van de EERSTE schijf van 1.000 EUR van de basisvrijstelling
+//    schuift door, max. 5 jaar geldig (vrijstelling dus max. 15.000 EUR). Een overgedragen bedrag wordt
+//    eerst opgebruikt, daarna pas de basisvrijstelling. Voorbeelden (FOD Financiën, Bolero):
+//      200 winst zonder overdracht            -> 800 schuift door
+//      1.500 winst met 1.000 overgedragen     -> 1.000 uit overdracht, 500 uit basis, 500 schuift door
+//      2.500 winst met 1.000 overgedragen     -> niets schuift door
+//      100 winst met 1.000 overgedragen       -> 900 blijft staan, en er schuift opnieuw 1.000 door
 //  - Belgische banken houden 10% voorheffing in zonder rekening te houden met vrijstelling of
 //    minderwaarden; teveel ingehouden recupereer je via de aangifte.
 
@@ -304,20 +311,23 @@ export function runEngine(data: AppData, extraTransactions: Transaction[] = []):
     const base = exemptionForYear(settings, year);
     const carryAvailable = pool.reduce((s, c) => s + c.amount, 0);
     const exemptionAvailable = base + carryAvailable;
-    const usedBase = Math.min(net, base);
-    let restNeed = net - usedBase;
-    // Overgedragen schijven: oudste eerst opgebruiken (die vervallen eerst).
+    // 1. Overgedragen schijven eerst, de oudste eerst (die vervallen eerst).
+    let restNeed = net;
     const newPool: CarryChunk[] = [];
     for (const c of [...pool].sort((a, b) => a.fromYear - b.fromYear)) {
       const use = Math.min(c.amount, restNeed);
       restNeed -= use;
       if (c.amount - use > EPS) newPool.push({ fromYear: c.fromYear, amount: c.amount - use });
     }
+    // 2. Daarna de basisvrijstelling.
+    const usedBase = Math.min(restNeed, base);
+    restNeed -= usedBase;
     const exemptionUsed = net - restNeed;
-    const taxable = Math.max(0, net - exemptionUsed);
+    const taxable = Math.max(0, restNeed);
     const tax = round2(taxable * (settings.taxRate / 100));
     const withheld = ys.reduce((s, x) => s + x.withheld, 0);
-    const carriedForward = Math.min(settings.carryPerYear, Math.max(0, base - usedBase));
+    // 3. Enkel wat van de eerste schijf (1.000) van de basisvrijstelling ongebruikt bleef, schuift door.
+    const carriedForward = Math.max(0, Math.min(settings.carryPerYear, base) - usedBase);
     if (carriedForward > EPS) newPool.push({ fromYear: year, amount: carriedForward });
     pool = newPool;
     years.push({

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Ctx } from '../Meerwaarde';
-import { Card, Help } from './ui';
+import { Card, Help, TableWrap } from './ui';
 import { fmtEUR, fmtNum, fmtDate, signClass } from '../format';
 
 export default function YearReport({ data, engine, today }: Ctx) {
@@ -68,7 +68,7 @@ export default function YearReport({ data, engine, today }: Ctx) {
         {y.sales.length === 0 ? (
           <p className="muted">Geen verkopen in dit jaar.</p>
         ) : (
-          <div className="table-wrap">
+          <TableWrap>
             <table>
               <thead>
                 <tr>
@@ -106,7 +106,7 @@ export default function YearReport({ data, engine, today }: Ctx) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         )}
       </Card>
 

@@ -106,7 +106,7 @@ export default function ProtectionPage({ plan, setPlan, portfolioValue }: PlanCt
           </div>
         )}
         <p className="muted small">
-          De uitkering is een brutobedrag; er gaat nog bedrijfsvoorheffing af. Werknemers krijgen de eerste maand hun loon van de werkgever. Gerekend met de RIZIV-maxima vanaf 1 september 2026: € {RIZIV.year1MaxDay.toLocaleString('nl-BE')} per dag in het eerste jaar, daarna € {RIZIV.laterMaxDay.gezinslast.toLocaleString('nl-BE')}, € {RIZIV.laterMaxDay.alleenstaand.toLocaleString('nl-BE')} of € {RIZIV.laterMaxDay.samenwonend.toLocaleString('nl-BE')} volgens je gezinssituatie. De percentages na één jaar (65, 55 en 40%) zijn de gangbaar geciteerde en zijn niet op de RIZIV-site bevestigd.
+          De uitkering is een brutobedrag; er gaat nog bedrijfsvoorheffing af. Werknemers krijgen de eerste maand hun loon van de werkgever. Gerekend met de RIZIV-maxima vanaf 1 september 2026: € {RIZIV.year1MaxDay.toLocaleString('nl-BE')} per dag in het eerste jaar, daarna € {RIZIV.laterMaxDay.gezinslast.toLocaleString('nl-BE')}, € {RIZIV.laterMaxDay.alleenstaand.toLocaleString('nl-BE')} of € {RIZIV.laterMaxDay.samenwonend.toLocaleString('nl-BE')} volgens je gezinssituatie. De percentages (60% in het eerste jaar, daarna 65, 55 of 40%) en de maxima komen van het RIZIV; nagekeken in december 2026.
         </p>
       </section>
 
@@ -116,7 +116,7 @@ export default function ProtectionPage({ plan, setPlan, portfolioValue }: PlanCt
           <Field label="Wat je gezin dan per maand nodig heeft" hint="Vaak 70 à 80% van de huidige uitgaven.">
             {euro('needSurvivors')}
           </Field>
-          <Field label="Overlevingspensioen of overgangsuitkering, per maand" hint="Overlevingspensioen: 80% van jouw pensioen aan gezinstarief, als jullie minstens een jaar getrouwd zijn en je partner oud genoeg is (51 jaar in 2026). Jonger: een tijdelijke overgangsuitkering. Samenwonenden krijgen niets.">
+          <Field label="Overlevingspensioen of overgangsuitkering, per maand" hint="Overlevingspensioen: 80% van jouw pensioen aan gezinstarief, als jullie minstens een jaar getrouwd zijn en je partner oud genoeg is (51 jaar in 2026; die leeftijd stijgt elk jaar). Jonger: een tijdelijke overgangsuitkering. Samenwonenden krijgen niets.">
             {euro('survivorPension')}
           </Field>
           <Field label="Overlijdensdekking, kapitaal" hint="Uit je groepsverzekering of een eigen polis. Staat in je dossier op mypension.be.">

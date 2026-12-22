@@ -107,22 +107,60 @@ describe('historische aanschaffingswaarde (tot 31/12/2030)', () => {
 });
 
 describe('vrijstelling overdragen', () => {
-  it('onbenut deel (max 1000/jaar) schuift door, vervalt na 5 jaar', () => {
+  // Winst per jaar -> jaaroverzichten. 100.000 stuks aan 1 euro, elke verkoop 1.000 stuks.
+  const withGains = (gains: Record<number, number>) => {
     const d = base();
-    d.startPositions = [{ id: 's1', accountId: 'A', assetId: 'iwda', quantity: 1000, value20251231PerUnit: 100 }];
-    // 2026: 9500 winst -> 500 over. 2027: niets -> 1000 over. 2028: 12000 winst
-    d.transactions = [
-      tx({ date: '2026-06-01', quantity: 95, amountEUR: 95 * 200 }),
-      tx({ date: '2028-06-01', quantity: 120, amountEUR: 120 * 200 }),
-    ];
+    d.startPositions = [{ id: 's1', accountId: 'A', assetId: 'iwda', quantity: 100000, value20251231PerUnit: 1 }];
+    d.transactions = Object.entries(gains)
+      .filter(([, g]) => g > 0)
+      .map(([y, g], i) => tx({ id: `g${i}`, date: `${y}-06-01`, quantity: 1000, amountEUR: 1000 + g }));
     const r = runEngine(d);
-    const y26 = r.years.find((x) => x.year === 2026)!;
-    const y28 = r.years.find((x) => x.year === 2028)!;
-    expect(y26.carriedForward).toBeCloseTo(500);
-    expect(y28.carryAvailable).toBeCloseTo(1500);
-    expect(y28.exemptionAvailable).toBeCloseTo(11500);
-    expect(y28.taxable).toBeCloseTo(500);
-    expect(y28.tax).toBeCloseTo(50);
+    return (year: number) => r.years.find((x) => x.year === year)!;
+  };
+
+  it('enkel de eerste schijf van 1.000 schuift door (voorbeeld FOD Financiën: 200 winst -> 800)', () => {
+    const y = withGains({ 2026: 200, 2027: 1 });
+    expect(y(2026).carriedForward).toBeCloseTo(800);
+    expect(y(2027).exemptionAvailable).toBeCloseTo(10800);
+  });
+  it('wie meer dan 1.000 van de basisvrijstelling gebruikt, draagt niets over', () => {
+    const y = withGains({ 2026: 1600, 2027: 1 });
+    expect(y(2026).carriedForward).toBeCloseTo(0);
+    expect(y(2027).exemptionAvailable).toBeCloseTo(10000);
+  });
+  it('geen winst: 1.000 schuift door', () => {
+    const y = withGains({ 2027: 1 });
+    expect(y(2026).carriedForward).toBeCloseTo(1000);
+    expect(y(2027).exemptionAvailable).toBeCloseTo(11000);
+  });
+  it('overgedragen bedrag gaat eerst op, daarna de basis (Bolero voorbeeld 2: 1.500 winst -> 10.500 in 2028)', () => {
+    const y = withGains({ 2027: 1500, 2028: 1 });
+    expect(y(2027).carriedForward).toBeCloseTo(500);
+    expect(y(2027).taxable).toBeCloseTo(0);
+    expect(y(2028).exemptionAvailable).toBeCloseTo(10500);
+  });
+  it('Bolero voorbeeld 1: 1.000 winst wordt gedekt door de overdracht, de basis blijft heel', () => {
+    const y = withGains({ 2027: 1000, 2028: 1 });
+    expect(y(2027).carriedForward).toBeCloseTo(1000);
+    expect(y(2028).exemptionAvailable).toBeCloseTo(11000);
+  });
+  it('Bolero voorbeeld 3: 2.500 winst -> in 2028 enkel de basisvrijstelling', () => {
+    const y = withGains({ 2027: 2500, 2028: 1 });
+    expect(y(2027).carriedForward).toBeCloseTo(0);
+    expect(y(2028).exemptionAvailable).toBeCloseTo(10000);
+  });
+  it('Bolero voorbeeld 4: 100 winst -> 900 blijft staan en er schuift opnieuw 1.000 door (11.900 in 2028)', () => {
+    const y = withGains({ 2027: 100, 2028: 1 });
+    expect(y(2028).carryAvailable).toBeCloseTo(1900);
+    expect(y(2028).exemptionAvailable).toBeCloseTo(11900);
+  });
+  it('boven de vrijstelling: 10% op het saldo, na overdracht en basis', () => {
+    // 2026 niets -> 1.000 over. 2027: 12.000 winst -> 11.000 vrijgesteld, 1.000 belastbaar.
+    const y = withGains({ 2027: 12000 });
+    expect(y(2027).exemptionUsed).toBeCloseTo(11000);
+    expect(y(2027).taxable).toBeCloseTo(1000);
+    expect(y(2027).tax).toBeCloseTo(100);
+    expect(y(2027).carriedForward).toBeCloseTo(0);
   });
   it('maximaal 15.000 vrijstelling na 5 jaar niets verkopen', () => {
     const d = base();
@@ -161,6 +199,7 @@ describe('transfers en ontbrekende data', () => {
       tx({ type: 'koop', accountId: 'B', date: '2026-02-01', quantity: 10, amountEUR: 1500 }),
       tx({ accountId: 'B', date: '2026-06-01', quantity: 10, amountEUR: 1600 }),
     ];
+    d.settings.fifoScope = 'belastingplichtige';
     // Over alle rekeningen: het oudste lot (rekening A, basis 100) wordt eerst verkocht.
     expect(runEngine(d).sales[0].gain).toBeCloseTo(600);
     // Per rekening: enkel de aankoop op rekening B (basis 150) telt.
@@ -216,5 +255,11 @@ describe('planner', () => {
   it('TOB met plafond', () => {
     expect(tobFor(10000, 0.35)).toBeCloseTo(35);
     expect(tobFor(2_000_000, 0.12)).toBe(1300);
+  });
+});
+
+describe('standaard en overgang', () => {
+  it('FIFO staat standaard per rekening', () => {
+    expect(emptyData().settings.fifoScope).toBe('rekening');
   });
 });

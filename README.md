@@ -18,6 +18,22 @@ Bij een eerste bezoek biedt de site een rondleiding van zes stappen aan (ook via
 
 Alles blijft in de browser (localStorage). Koersen worden automatisch opgehaald via `api/quotes.js` (Tradegate en justETF op ISIN, Bitvavo voor crypto, Yahoo als laatste poging; geen API-sleutel nodig), bij het openen hoogstens om de 3 uur; daarvoor gaan enkel ISIN’s en tickers naar de server. Back-up downloaden en laden kan onderaan elke pagina; een back-up van de oude Meerwaarde-site wordt ook herkend.
 
+## Gegevens bewaren
+
+Browsers kunnen lokale opslag wissen (Safari doet dat na 7 dagen zonder bezoek). Daarom:
+
+- **Synchronisatie** (knop onderaan elke pagina): de app maakt een code van 20 tekens, versleutelt alles in de browser (AES-GCM, sleutel afgeleid van de code) en bewaart het versleutelde bestand in Vercel Blob via `api/sync.js`. De server ziet nooit namen of bedragen. Met dezelfde code haal je alles terug op een ander toestel of na het wissen van de browser. Bewaar de code zelf (wachtwoordbeheerder): zonder code is het bestand onleesbaar.
+- **Eenmalig instellen in Vercel**: project → Storage → Create Database → Blob → Private → koppel aan het project → Redeploy. Gratis op het Hobby-plan en wordt niet gepauzeerd bij inactiviteit. Zolang dit niet gedaan is, toont de app de stappen en werkt alles lokaal verder.
+- **Back-up**: zonder synchronisatie vraagt de app maandelijks om een back-upbestand te downloaden (plan en portefeuille samen).
+- **Op het beginscherm**: via Deel → Zet op beginscherm krijgt de app eigen opslag die niet onder de 7-dagenregel van Safari valt.
+
+## Rekenregels van de meerwaardebelasting (`src/engine/tax.ts`)
+
+- 10% op gerealiseerde meerwaarden sinds 1/1/2026, minwaarden enkel aftrekbaar in hetzelfde jaar, kosten en taksen niet aftrekbaar.
+- Vrijstelling € 10.000 per jaar. Enkel het ongebruikte deel van de **eerste € 1.000** schuift door, maximaal 5 jaar (samen hoogstens € 15.000). Doorgeschoven bedragen worden eerst gebruikt.
+- FIFO **per rekening** (circulaire 2026/C/74). In Instellingen kan je terug naar alle rekeningen samen.
+- Getest met de officiële voorbeelden (`src/engine/tax.test.ts`). Schatting, geen fiscaal advies.
+
 ## Rekenregels van de projectie (`src/plan/engine.ts`)
 
 - Alles in euro's van vandaag: elk rendement wordt verminderd met de inflatie.

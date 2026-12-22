@@ -1,8 +1,9 @@
 import type { Ctx } from '../Meerwaarde';
-import { Card, Stat } from './ui';
+import { Card, Stat, TableWrap } from './ui';
 import { fmtEUR, fmtEUR0, fmtNum, fmtDate, signClass } from '../format';
+import { runEngine } from '../engine/tax';
 
-export default function Overview({ data, engine, holdings, today, go }: Ctx) {
+export default function Overview({ data, engine, holdings, today, go, update }: Ctx) {
   const year = Number(today.slice(0, 4));
   const y = engine.years.find((x) => x.year === year) ?? engine.years[engine.years.length - 1];
   const totalValue = holdings.reduce((s, h) => s + (h.marketValue ?? 0), 0);
@@ -22,6 +23,12 @@ export default function Overview({ data, engine, holdings, today, go }: Ctx) {
     { done: holdings.length > 0 && missingPrices.length === 0, label: 'Huidige koersen invullen', tab: 'koersen' as const },
   ];
   const allDone = steps.every((s) => s.done);
+  // Eenmalige melding na de overgang naar FIFO per rekening: wat verandert er aan je cijfers?
+  const fifoDiff = data.settings.fifoNotice
+    ? runEngine({ ...data, settings: { ...data.settings, fifoScope: 'belastingplichtige' } })
+        .years.map((o) => ({ year: o.year, old: o.gains - o.losses, now: (engine.years.find((n) => n.year === o.year)?.gains ?? 0) - (engine.years.find((n) => n.year === o.year)?.losses ?? 0) }))
+        .filter((d) => Math.abs(d.old - d.now) > 0.005)
+    : [];
 
   return (
     <div className="stack">
@@ -38,6 +45,23 @@ export default function Overview({ data, engine, holdings, today, go }: Ctx) {
             ))}
           </ol>
           <p className="muted small">Tip: in Instellingen kan je demogegevens laden om eerst rond te kijken.</p>
+        </Card>
+      )}
+
+      {data.settings.fifoNotice && (
+        <Card title="FIFO rekent nu per rekening" className="warn">
+          <p>
+            De fiscus past “eerst gekocht, eerst verkocht” toe per effectenrekening, niet over al je rekeningen samen (circulaire 2026/C/74). Later stond op “alle rekeningen samen” en is omgezet.{' '}
+            {fifoDiff.length === 0
+              ? 'Voor jouw gegevens verandert er niets aan de cijfers.'
+              : fifoDiff.map((d) => `Je gerealiseerde meerwaarde ${d.year} gaat van ${fmtEUR(d.old)} naar ${fmtEUR(d.now)}.`).join(' ')}
+          </p>
+          <div className="card-actions">
+            <button onClick={() => update((d) => { d.settings.fifoNotice = false; d.settings.fifoChosen = true; return d; })}>Oké</button>
+            <button className="secondary" onClick={() => update((d) => { d.settings.fifoScope = 'belastingplichtige'; d.settings.fifoNotice = false; d.settings.fifoChosen = true; return d; })}>
+              Terugzetten naar alle rekeningen samen
+            </button>
+          </div>
         </Card>
       )}
 
@@ -82,7 +106,7 @@ export default function Overview({ data, engine, holdings, today, go }: Ctx) {
         {holdings.length === 0 ? (
           <p className="muted">Nog geen posities. Begin bij “Posities 31/12/2025”.</p>
         ) : (
-          <div className="table-wrap">
+          <TableWrap>
             <table>
               <thead>
                 <tr>
@@ -119,7 +143,7 @@ export default function Overview({ data, engine, holdings, today, go }: Ctx) {
                 })}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         )}
         <p className="muted small">* Zonder vrijstelling, per positie. Wat je echt betaalt hangt af van je resterende vrijstelling: zie de Planner.</p>
       </Card>

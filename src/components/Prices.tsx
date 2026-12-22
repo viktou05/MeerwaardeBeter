@@ -1,5 +1,5 @@
 import type { Ctx } from '../Meerwaarde';
-import { Card, NumInput } from './ui';
+import { Card, NumInput, TableWrap } from './ui';
 import { fmtDate, fmtEUR, fmtNum } from '../format';
 import { TOB_PRESETS, type AssetType } from '../engine/types';
 import { priceStatusText } from '../prices';
@@ -41,7 +41,7 @@ export default function Prices({ data, update, holdings, today, prices }: Ctx) {
             )}
           </p>
         )}
-        <div className="table-wrap">
+        <TableWrap>
           <table className="edit">
             <thead>
               <tr>
@@ -106,7 +106,7 @@ export default function Prices({ data, update, holdings, today, prices }: Ctx) {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableWrap>
         {assets.length === 0 && <p className="muted">Nog geen effecten.</p>}
         <p className="muted small">
           TOB-tarieven: 0,12% (distribuerende ETF’s, kapitaliserende ETF’s die niet in België geregistreerd zijn, obligaties), 0,35%

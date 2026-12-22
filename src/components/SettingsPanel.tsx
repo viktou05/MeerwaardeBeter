@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import type { Ctx } from '../Meerwaarde';
-import { Card, Help, NumInput } from './ui';
+import { Card, Help, NumInput, TableWrap } from './ui';
 import { uid, demoData, normalize } from '../store';
 import { emptyData } from '../engine/types';
 import { BROKERS } from '../import/brokers';
 import { HoldButton } from './Motion';
 
 
-export default function SettingsPanel({ data, update, go }: Ctx) {
+export default function SettingsPanel({ data, update, go, tools }: Ctx) {
   const s = data.settings;
   const [newName, setNewName] = useState('');
   const [msg, setMsg] = useState<string>();
@@ -34,7 +34,11 @@ export default function SettingsPanel({ data, update, go }: Ctx) {
   };
   const importJson = async (f: File) => {
     try {
-      const d = normalize(JSON.parse(await f.text()));
+      const raw = JSON.parse(await f.text());
+      // Een back-up van de hele app bevat de portefeuille onder "meerwaarde".
+      const part = raw && raw.later && raw.meerwaarde ? raw.meerwaarde : raw;
+      if (!part || !Array.isArray(part.accounts)) throw new Error('geen back-up');
+      const d = normalize(part);
       update(() => d);
       setMsg('Back-up geladen.');
     } catch {
@@ -47,7 +51,7 @@ export default function SettingsPanel({ data, update, go }: Ctx) {
       <Card title="Rekeningen">
         <p>Maak één rekening aan per broker of bank. Duid aan of die in België 10% meerwaardebelasting inhoudt.</p>
         {data.accounts.length > 0 && (
-          <div className="table-wrap">
+          <TableWrap>
             <table className="edit">
               <thead>
                 <tr>
@@ -77,7 +81,7 @@ export default function SettingsPanel({ data, update, go }: Ctx) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         )}
         <div className="chips">
           {BROKERS.filter((b) => !data.accounts.some((a) => a.name === b.name)).map((b) => (
@@ -145,13 +149,17 @@ export default function SettingsPanel({ data, update, go }: Ctx) {
         <p className="muted small">Jaren zonder bedrag nemen het laatst gekende bedrag over. Vul het geïndexeerde bedrag in zodra het gepubliceerd is.</p>
         <h3>FIFO</h3>
         <label className="inline">
-          <input type="radio" checked={s.fifoScope === 'belastingplichtige'} onChange={() => update((d) => { d.settings.fifoScope = 'belastingplichtige'; return d; })} />
-          Over al mijn rekeningen samen (per effect)
+          <input type="radio" checked={s.fifoScope === 'rekening'} onChange={() => update((d) => { d.settings.fifoScope = 'rekening'; d.settings.fifoChosen = true; d.settings.fifoNotice = false; return d; })} />
+          Per rekening afzonderlijk (de regel van de fiscus)
         </label>
         <label className="inline">
-          <input type="radio" checked={s.fifoScope === 'rekening'} onChange={() => update((d) => { d.settings.fifoScope = 'rekening'; return d; })} />
-          Per rekening afzonderlijk (zoals je bank rekent)
+          <input type="radio" checked={s.fifoScope === 'belastingplichtige'} onChange={() => update((d) => { d.settings.fifoScope = 'belastingplichtige'; d.settings.fifoChosen = true; d.settings.fifoNotice = false; return d; })} />
+          Over al mijn rekeningen samen (per effect)
         </label>
+        <p className="muted small">
+          De fiscus past FIFO toe per effectenrekening, niet over je hele portefeuille (circulaire 2026/C/74 van 22 juli 2026). Het maakt alleen
+          verschil als hetzelfde effect op twee rekeningen staat.
+        </p>
         <h3>Planner</h3>
         <div className="form-grid">
           <label>
@@ -171,13 +179,13 @@ export default function SettingsPanel({ data, update, go }: Ctx) {
           of browser gebruikt.
         </p>
         <div className="inline wrap">
-          <button onClick={exportJson}>Back-up downloaden</button>
+          <button onClick={() => (tools ? tools.download() : exportJson())}>Back-up downloaden</button>
           <label className="button secondary">
             Back-up laden
-            <input type="file" accept=".json" hidden onChange={(e) => e.target.files?.[0] && importJson(e.target.files[0])} />
+            <input type="file" accept=".json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) { if (tools) tools.upload(f); else void importJson(f); } e.target.value = ''; }} />
           </label>
-          <button className="secondary" onClick={() => { if (confirm('Demogegevens laden? Je huidige gegevens worden vervangen.')) { update(() => demoData()); go('overzicht'); } }}>
-            Demogegevens laden
+          <button className="secondary" onClick={() => { if (confirm('Voorbeeld laden? Je plan en je portefeuille worden vervangen.')) { if (tools) tools.loadDemo(); else update(() => demoData()); go('overzicht'); } }}>
+            Voorbeeld laden
           </button>
           <HoldButton className="danger" ms={1500} aria-label="Alles wissen (kan niet ongedaan gemaakt worden)" onConfirm={() => update(() => emptyData())}>
             Houd vast: alles wissen

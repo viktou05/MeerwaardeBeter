@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { usePersistentData, normalize } from './store';
+import { usePersistentData, normalize, demoData } from './store';
 import { runEngine, holdingsFrom, todayISO } from './engine/tax';
 import { usePlan, normalizePlan } from './plan/store';
 import { project, simulate, type Simulation } from './plan/engine';
-import type { Plan } from './plan/types';
+import { demoPlan, type Plan } from './plan/types';
+import { useSync, isEmpty } from './sync';
+import { KeepBanners, SyncDialog, syncLine, readBackup, writeBackup } from './later/Keep';
 import Meerwaarde from './Meerwaarde';
 import Icon from './components/Icon';
 import Home from './later/Home';
@@ -46,6 +48,10 @@ export interface PlanCtx {
   exemption: { year: number; remaining: number; available: number };
   today: string;
   go: (s: Section) => void;
+  /** Het voorbeeld laden: plan én portefeuille samen. */
+  loadDemo: () => void;
+  /** Het venster Synchronisatie openen (ook om gegevens terug te halen met een code). */
+  openSync: () => void;
 }
 
 export default function App() {
@@ -69,6 +75,23 @@ export default function App() {
     }
   };
   const fileRef = useRef<HTMLInputElement>(null);
+  const [syncOpen, setSyncOpen] = useState(false);
+  const sync = useSync(plan, data, (p, d) => {
+    setPlanRaw(p);
+    setData(d);
+  });
+  const hasData = !isEmpty(plan, data);
+
+  // Vraag de browser om de opslag niet zomaar te wissen, en onthoud sinds wanneer hier gegevens staan.
+  useEffect(() => {
+    if (!hasData) return;
+    if (!readBackup().since) writeBackup({ since: todayISO() });
+    try {
+      void navigator.storage?.persist?.();
+    } catch {
+      /* niet ondersteund */
+    }
+  }, [hasData]);
 
   useEffect(() => {
     const onHash = () => setSection(fromHash());
@@ -95,7 +118,11 @@ export default function App() {
   const exemption = { year: yNow, remaining: ey?.exemptionRemaining ?? 0, available: ey?.exemptionAvailable ?? 0 };
   const wealth = useMemo(() => wealthOf(plan, data, holdings), [plan, data, holdings]);
   const setAssetType = (assetId: string, type: AssetType) => setData((d) => ({ ...d, assets: d.assets.map((a) => (a.id === assetId ? { ...a, type } : a)) }));
-  const ctx: PlanCtx = { plan, sim, exemption, today, setPlan: (fn) => setPlanRaw((p) => fn(structuredClone(p))), projection, portfolioValue, go };
+  const loadDemo = () => {
+    setPlanRaw(demoPlan());
+    setData(demoData());
+  };
+  const ctx: PlanCtx = { plan, sim, exemption, today, setPlan: (fn) => setPlanRaw((p) => fn(structuredClone(p))), projection, portfolioValue, go, loadDemo, openSync: () => setSyncOpen(true) };
 
   const download = () => {
     const blob = new Blob([JSON.stringify({ later: 1, plan, meerwaarde: data }, null, 2)], { type: 'application/json' });
@@ -104,6 +131,7 @@ export default function App() {
     a.download = `later-backup-${today}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
+    writeBackup({ at: today, snoozeUntil: undefined });
   };
   const upload = async (f: File) => {
     try {
@@ -145,12 +173,13 @@ export default function App() {
         </nav>
       </header>
       <main id="inhoud" tabIndex={-1}>
+        <KeepBanners sync={sync} today={today} hasData={hasData} download={download} openSync={() => setSyncOpen(true)} />
         {section === 'vermogen' && <VermogenPage {...ctx} wealth={wealth} assets={data.assets} setAssetType={setAssetType} prices={prices} />}
         {section === 'tijdlijn' && <Home {...ctx} />}
         {section === 'pensioen' && <PensionPage {...ctx} />}
         {section === 'bezit' && <WealthPage {...ctx} />}
         {section === 'bescherming' && <ProtectionPage {...ctx} />}
-        {section === 'meerwaarde' && <Meerwaarde data={data} update={(fn) => setData((d) => fn(structuredClone(d)))} engine={engine} holdings={holdings} today={today} prices={prices} />}
+        {section === 'meerwaarde' && <Meerwaarde data={data} update={(fn) => setData((d) => fn(structuredClone(d)))} engine={engine} holdings={holdings} today={today} prices={prices} tools={{ download, upload: (f) => void upload(f), loadDemo }} />}
         {section === 'bestanden' && <GuidesPage {...ctx} />}
       </main>
       <footer className="foot">
@@ -159,6 +188,9 @@ export default function App() {
           Dit is een schatting voor eigen gebruik, geen financieel of fiscaal advies.
         </div>
         <div className="foot-actions">
+          <button className="link" onClick={() => setSyncOpen(true)}>
+            {syncLine(sync)}
+          </button>
           <button className="link" onClick={() => setTour(true)}>
             Rondleiding
           </button>
@@ -172,6 +204,7 @@ export default function App() {
           {msg && <span role="status">{msg}</span>}
         </div>
       </footer>
+      {syncOpen && <SyncDialog sync={sync} onClose={() => setSyncOpen(false)} />}
       {tour && <Tour ask={tour === 'ask'} section={section} go={go} onStart={() => setTour(true)} onClose={endTour} />}
     </div>
   );

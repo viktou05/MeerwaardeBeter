@@ -29,7 +29,8 @@ export function WhatIf({ plan, setPlan, portfolioValue, today }: PlanCtx) {
         ))}
       </div>
       <p className="muted small">
-        Je wettelijk pensioen is hier op elke leeftijd even hoog gerekend. In werkelijkheid krijg je minder als je vroeger stopt, en vervroegd pensioen kan pas op 60 met 44 loopbaanjaren, op 61 met 43 of op 63 met 42.
+        Je wettelijk pensioen is hier op elke leeftijd even hoog gerekend. In werkelijkheid krijg je minder als je vroeger stopt. Vervroegd pensioen kan pas op 60 met 44 loopbaanjaren, op 61 met 43
+        of op 63 met 42. Voor pensioenen die ingaan vanaf 2027 telt een loopbaanjaar strenger mee en gaat er bij vervroegd stoppen meestal een malus af; je eigen vroegste datum staat op mypension.be.
       </p>
     </section>
   );

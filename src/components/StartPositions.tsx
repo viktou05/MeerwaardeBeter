@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Ctx } from '../Meerwaarde';
-import { Card, Help, NumInput, AssetInput } from './ui';
+import { Card, Help, NumInput, AssetInput, TableWrap } from './ui';
 import { fmtEUR, fmtEUR0 } from '../format';
 import { findOrCreateAsset, uid } from '../store';
 import ImportDialog from './ImportDialog';
@@ -45,7 +45,7 @@ export default function StartPositions(ctx: Ctx) {
         const rows = data.startPositions.filter((p) => p.accountId === acc.id);
         return (
           <Card key={acc.id} title={acc.name} actions={<span className="muted small">{fmtEUR0(rows.reduce((s, p) => s + p.quantity * p.value20251231PerUnit, 0))}</span>}>
-            <div className="table-wrap">
+            <TableWrap>
               <table className="edit">
                 <thead>
                   <tr>
@@ -93,7 +93,7 @@ export default function StartPositions(ctx: Ctx) {
                   <NewRow accountId={acc.id} {...ctx} />
                 </tbody>
               </table>
-            </div>
+            </TableWrap>
           </Card>
         );
       })}

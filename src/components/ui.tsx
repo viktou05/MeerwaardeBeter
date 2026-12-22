@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { readNum, fmtNum } from '../format';
 import type { Asset } from '../engine/types';
 
@@ -117,4 +117,34 @@ export function Help(props: { title: string; children: ReactNode }) {
 
 export function Qty({ n }: { n: number }) {
   return <>{fmtNum(n)}</>;
+}
+
+/**
+ * Tabel die op een smal scherm kaarten wordt: elke rij een kaart, elk veld met zijn kolomtitel ervoor.
+ * De kolomtitels komen vanzelf uit de kopregel; de eerste kolom wordt de titel van de kaart.
+ */
+export function TableWrap({ children, className = '' }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    for (const table of root.querySelectorAll('table')) {
+      table.classList.add('cards', 'auto');
+      const heads = [...table.querySelectorAll('thead th')].map((th) => (th.textContent ?? '').replace(/\s+/g, ' ').trim());
+      for (const tr of table.querySelectorAll('tbody tr')) {
+        [...tr.children].forEach((td, i) => {
+          const label = heads[i] ?? '';
+          const last = i === tr.children.length - 1;
+          const empty = !td.textContent?.trim() && td.children.length === 0;
+          td.setAttribute('data-label', label);
+          td.setAttribute('data-card', empty ? 'empty' : i === 0 ? 'title' : !label && last ? 'actions' : 'field');
+        });
+      }
+    }
+  });
+  return (
+    <div className={`table-wrap ${className}`} ref={ref}>
+      {children}
+    </div>
+  );
 }

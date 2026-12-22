@@ -17,13 +17,20 @@ export function loadData(): AppData {
 
 export function normalize(d: Partial<AppData>): AppData {
   const e = emptyData();
+  const settings = { ...DEFAULT_SETTINGS, ...(d.settings ?? {}), exemptionByYear: { ...DEFAULT_SETTINGS.exemptionByYear, ...(d.settings?.exemptionByYear ?? {}) } };
+  // FIFO geldt per effectenrekening (circulaire 2026/C/74). Wie nog op de oude standaard "alle rekeningen samen"
+  // stond zonder dat zelf gekozen te hebben, gaat één keer mee naar de nieuwe standaard en krijgt daar een melding van.
+  if (d.settings?.fifoScope === 'belastingplichtige' && !d.settings.fifoChosen) {
+    settings.fifoScope = 'rekening';
+    settings.fifoNotice = true;
+  }
   return {
     version: 2,
     accounts: d.accounts ?? e.accounts,
     assets: d.assets ?? e.assets,
     startPositions: d.startPositions ?? e.startPositions,
     transactions: d.transactions ?? e.transactions,
-    settings: { ...DEFAULT_SETTINGS, ...(d.settings ?? {}), exemptionByYear: { ...DEFAULT_SETTINGS.exemptionByYear, ...(d.settings?.exemptionByYear ?? {}) } },
+    settings,
   };
 }
 

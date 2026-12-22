@@ -146,3 +146,112 @@ export function spreadTable(totalGain: number, exemption: number, taxRate: numbe
   }
   return rows;
 }
+
+// ---------- Eén plan om de resterende vrijstelling op te gebruiken ----------
+
+export interface HarvestStep {
+  holding: Holding;
+  /** Aantal stuks: hele stuks voor aandelen en ETF's, tot 6 decimalen voor crypto. */
+  quantity: number;
+  price: number;
+  saleAmount: number;
+  gain: number;
+  costs: number;
+  /** Wat een Belgische bank bij deze verkoop inhoudt (en je via je aangifte terugvraagt). */
+  withheldByBank: number;
+}
+
+export interface HarvestPlan {
+  steps: HarvestStep[];
+  gain: number;
+  costs: number;
+  /** 10% van de winst die je nu belastingvrij neemt: wat je later minder betaalt. */
+  taxSaved: number;
+  /** Deel van de overdraagbare eerste schijf dat door dit plan vervalt. */
+  carryLost: number;
+  carryLostValue: number;
+  netBenefit: number;
+  /** Vrijstelling die na het plan nog overblijft. */
+  roomLeft: number;
+  withheldByBank: number;
+}
+
+/** Fiscaal resultaat als je vandaag `quantity` stuks van deze positie verkoopt (FIFO). */
+export function gainForQuantity(holding: Holding, quantity: number, price: number, today: string, deadline: string): number {
+  const lots = [...holding.lots].sort((a, b) => (a.acquisitionDate < b.acquisitionDate ? -1 : 1));
+  let left = quantity;
+  let gain = 0;
+  for (const lot of lots) {
+    if (left <= 1e-12) break;
+    const q = Math.min(left, lot.quantity);
+    gain += lotSaleResult(lot, q, q * price, today, deadline).result;
+    left -= q;
+  }
+  return gain;
+}
+
+function roundTripCosts(data: AppData, assetId: string, saleAmount: number): number {
+  const asset = data.assets.find((a) => a.id === assetId);
+  const rate = asset?.tobRate ?? 0.35;
+  return round2(tobFor(saleAmount, rate) * 2 + data.settings.defaultOrderFee * 2 + saleAmount * (data.settings.defaultSpreadPct / 100));
+}
+
+/**
+ * Verdeelt de resterende vrijstelling over je posities: eerst waar het de minste kosten per euro winst vraagt.
+ * Elke stap is "verkoop en koop meteen terug". Stappen die meer kosten dan ze opleveren, vallen weg.
+ */
+export function harvestPlan(data: AppData, holdings: Holding[], roomLeft: number, today: string): HarvestPlan | null {
+  if (roomLeft <= 1) return null;
+  const rate = data.settings.taxRate / 100;
+  const deadline = data.settings.historicalCostDeadline;
+  const year = Number(today.slice(0, 4));
+  const candidates = holdings
+    .map((h) => harvestSuggestion(data, h, roomLeft, today))
+    .filter((s): s is HarvestSuggestion => !!s && s.gainRealized > 0 && s.worthIt)
+    .sort((a, b) => a.costs / a.gainRealized - b.costs / b.gainRealized);
+
+  const steps: HarvestStep[] = [];
+  let remaining = roomLeft;
+  for (const c of candidates) {
+    if (remaining <= 1) break;
+    const s = harvestSuggestion(data, c.holding, remaining, today);
+    if (!s) continue;
+    const asset = data.assets.find((a) => a.id === c.holding.assetId);
+    const whole = asset?.type !== 'Crypto';
+    const max = Math.min(s.quantity, c.holding.quantity);
+    const quantity = whole ? Math.floor(max + 1e-9) : Math.floor(max * 1e6 + 1e-6) / 1e6;
+    if (quantity <= 0) continue;
+    const gain = gainForQuantity(c.holding, quantity, s.price, today, deadline);
+    const saleAmount = quantity * s.price;
+    const costs = roundTripCosts(data, c.holding.assetId, saleAmount);
+    if (gain <= 0 || gain * rate <= costs) continue;
+    const acc = data.accounts.find((a) => a.id === c.holding.accountId);
+    steps.push({ holding: c.holding, quantity, price: s.price, saleAmount: round2(saleAmount), gain: round2(gain), costs, withheldByBank: acc?.withholds ? round2(gain * rate) : 0 });
+    remaining -= gain;
+  }
+  if (steps.length === 0) return null;
+
+  // Wat doet het plan met de overdracht naar volgend jaar?
+  const before = runEngine(data).years.find((y) => y.year === year);
+  const sim = runEngine(
+    data,
+    steps.map((s, i) => ({ id: `__plan${i}__`, date: today, type: 'verkoop' as const, accountId: s.holding.accountId, assetId: s.holding.assetId, quantity: s.quantity, amountEUR: s.quantity * s.price })),
+  ).years.find((y) => y.year === year);
+  const carryLost = round2(Math.max(0, (before?.carriedForward ?? 0) - (sim?.carriedForward ?? 0)));
+
+  const gain = round2(steps.reduce((s, x) => s + x.gain, 0));
+  const costs = round2(steps.reduce((s, x) => s + x.costs, 0));
+  const taxSaved = round2(gain * rate);
+  const carryLostValue = round2(carryLost * rate);
+  return {
+    steps,
+    gain,
+    costs,
+    taxSaved,
+    carryLost,
+    carryLostValue,
+    netBenefit: round2(taxSaved - costs - carryLostValue),
+    roomLeft: round2(sim?.exemptionRemaining ?? Math.max(0, roomLeft - gain)),
+    withheldByBank: round2(steps.reduce((s, x) => s + x.withheldByBank, 0)),
+  };
+}

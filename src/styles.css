@@ -559,3 +559,52 @@ table.scenarios td { vertical-align: middle; }
   .pbtn.is-busy { animation: none; background-position: 50% 0; }
   .pbtn.is-done .pbtn-label, .hold-hint { animation: none; }
 }
+
+/* ---------- Tabellen als kaarten op een smal scherm (TableWrap) ---------- */
+@media (max-width: 720px) {
+  table.cards.auto td[data-card='field'] { display: grid; grid-template-columns: minmax(34%, 1fr) minmax(0, auto); gap: 0 14px; align-items: center; text-align: right; }
+  table.cards.auto td[data-card='field']::before { grid-column: 1; grid-row: 1 / span 6; text-align: left; align-self: start; padding-top: 2px; min-width: 0; white-space: normal; text-transform: none; letter-spacing: 0; }
+  table.cards.auto td[data-card='field'] > * { grid-column: 2; justify-self: end; text-align: right; }
+  table.cards.auto td[data-card='title'] { display: block; text-align: left; font-weight: 600; font-size: 1.02rem; padding-right: 76px; }
+  table.cards.auto td[data-card='title']::before { content: none; }
+  table.cards.auto td[data-card='title'] .muted { font-weight: 400; }
+  table.cards.auto td[data-card='empty'] { display: none; }
+  table.cards.auto td[data-card='actions'] { position: absolute; top: 4px; right: 4px; width: auto; padding: 0; display: flex; gap: 2px; }
+  table.cards.auto td[data-card='actions']::before { content: none; }
+  table.cards.auto td[data-card='field'] input.num, table.cards.auto td[data-card='field'] input[type='text'], table.cards.auto td[data-card='field'] .numwrap input { width: 150px; max-width: 46vw; }
+  table.cards.auto td[data-card='title'] input { width: 100%; }
+  table.cards.auto td[data-card='field'] select { max-width: 52vw; }
+  table.cards.auto tr.row-error { border-color: var(--warn-line); }
+  .table-wrap:has(table.cards.auto) { overflow-x: visible; margin: 0; }
+}
+
+/* ---------- Meldingen over je gegevens, synchronisatie ---------- */
+.keep { display: grid; gap: 12px; margin-bottom: 20px; }
+.keep .card p { margin: 6px 0 12px; }
+.card.ok { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.modal.narrow { width: min(620px, 100%); }
+.modal.narrow h3 { margin: 22px 0 6px; font-size: 1rem; }
+.code-input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.04em; width: 23ch; max-width: 100%; text-transform: uppercase; }
+.code-show { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.05rem; letter-spacing: 0.04em; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; user-select: all; overflow-wrap: anywhere; }
+ol.steps.plain { margin: 8px 0; padding-left: 20px; display: grid; gap: 6px; }
+.plan-steps { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 10px; }
+.plan-steps li { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 4px; }
+.plan-steps .what { font-weight: 600; }
+.plan-total { display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 12px 14px; border-radius: 10px; background: var(--accent-soft); }
+.plan-total span { display: grid; }
+.plan-total b { font-size: 1.1rem; }
+details.more { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+details.more > summary { cursor: pointer; font-weight: 600; color: var(--accent); padding: 6px 0; }
+details.more[open] > summary { margin-bottom: 8px; }
+.harvest-plan h3 { margin: 4px 0 0; font-size: 1.05rem; }
+@media (max-width: 720px) {
+  /* Lijst op Vermogen: de keuzelijsten mogen de tabel niet breder maken dan het scherm. */
+  table.mix-list { table-layout: fixed; }
+  .mix-list th:nth-child(1) { width: 45%; }
+  .mix-list th:nth-child(3) { width: 31%; }
+  .mix-list th:nth-child(5) { width: 24%; }
+  .mix-list .show-sm select, .mix-list .soort select { width: 100%; max-width: 100%; min-width: 0; }
+  .mix-list .soort { min-width: 0; }
+  .mix-list td { overflow-wrap: break-word; hyphens: auto; }
+  .mix-list td.r { white-space: nowrap; }
+}

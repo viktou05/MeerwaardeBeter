@@ -19,7 +19,7 @@ export const W_CLASSES: { key: WClass; label: string }[] = [
 export const classOfAsset = (t: AssetType): WClass => (t === 'ETF' || t === 'Fonds' ? 'etf' : t === 'Aandeel' ? 'aandelen' : t === 'Crypto' ? 'crypto' : 'andere');
 
 export const classOfPot = (k: PotKind): WClass =>
-  k === 'sparen' ? 'spaargeld' : k === 'pensioensparen' || k === 'langetermijn' || k === 'groepsverzekering' || k === 'vapz' ? 'pensioen' : 'andere';
+  k === 'sparen' ? 'spaargeld' : k === 'beleggen' ? 'etf' : k === 'pensioensparen' || k === 'langetermijn' || k === 'groepsverzekering' || k === 'vapz' ? 'pensioen' : 'andere';
 
 export interface WItem {
   key: string;

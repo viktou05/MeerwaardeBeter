@@ -2,13 +2,12 @@ import { useState } from 'react';
 import type { PlanCtx } from '../App';
 import { NumInput } from '../components/ui';
 import { fmtEUR0 } from '../format';
-import { demoPlan } from '../plan/types';
 import WealthChart, { IncomeBar } from './Chart';
 import { TaxRoom, WhatIf } from './Extras';
 import Scenarios from './Scenarios';
 
 export default function Home(ctx: PlanCtx) {
-  const { plan, setPlan, projection: p, portfolioValue, go, sim } = ctx;
+  const { plan, setPlan, projection: p, portfolioValue, go, sim, loadDemo, openSync } = ctx;
   const [year, setYear] = useState<number | undefined>();
   if (!p) {
     return (
@@ -32,8 +31,12 @@ export default function Home(ctx: PlanCtx) {
         </form>
         <p className="muted">
           Liever eerst rondkijken?{' '}
-          <button className="link" onClick={() => setPlan(() => demoPlan())}>
+          <button className="link" onClick={loadDemo}>
             Laad een voorbeeld
+          </button>
+          {' · '}
+          <button className="link" onClick={openSync}>
+            Gegevens terughalen met je synchronisatiecode
           </button>
         </p>
       </section>

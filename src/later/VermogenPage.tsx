@@ -6,7 +6,6 @@ import type { Asset, AssetType } from '../engine/types';
 import { fmtDate, fmtEUR0 } from '../format';
 import { BE_MIX, groupFor, PEER_SOURCE, peerHeadline, placeAt, SINCE_2021, START_AGE, START_VALUE, type PeerResult } from '../plan/peers';
 import { exposureOf, FUNDS, guessProfile, SECTOR_LABEL, type Exposure, type Sector } from '../plan/sectors';
-import { demoPlan } from '../plan/types';
 import { W_CLASSES, type Wealth, type WClass, type WItem } from '../plan/wealth';
 
 const ASSET_TYPES: AssetType[] = ['ETF', 'Fonds', 'Aandeel', 'Obligatie', 'Crypto', 'Andere'];
@@ -239,8 +238,14 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; assets: As
             Zo haal je ze op
           </button>{' '}
           ·{' '}
-          <button className="link" onClick={() => setPlan(() => demoPlan())}>
+          <button className="link" onClick={ctx.loadDemo}>
             Laad een voorbeeld
+          </button>
+        </p>
+        <p className="muted">
+          Stond hier al iets en is het weg?{' '}
+          <button className="link" onClick={ctx.openSync}>
+            Gegevens terughalen met je synchronisatiecode
           </button>
         </p>
       </section>

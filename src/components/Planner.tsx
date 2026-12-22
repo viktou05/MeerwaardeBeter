@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { Ctx } from '../Meerwaarde';
-import { Card, Help, NumInput, Stat } from './ui';
+import { Card, Help, NumInput, Stat, TableWrap } from './ui';
 import { fmtEUR, fmtEUR0, fmtNum, signClass } from '../format';
-import { harvestSuggestion, simulateSale, spreadTable } from '../engine/planner';
+import { harvestPlan, harvestSuggestion, simulateSale, spreadTable } from '../engine/planner';
 import { exemptionForYear, lotSaleResult } from '../engine/tax';
 
 export default function Planner(ctx: Ctx) {
@@ -21,6 +21,7 @@ export default function Planner(ctx: Ctx) {
         .sort((a, b) => b.netBenefit - a.netBenefit),
     [holdings, data, y.exemptionRemaining, today],
   );
+  const plan = useMemo(() => harvestPlan(data, holdings, y.exemptionRemaining, today), [holdings, data, y.exemptionRemaining, today]);
   const lossCandidates = holdings.filter((h) => (h.latentResult ?? 0) < -1);
   const shield = holdings.filter((h) => h.hasHistoricalShield && h.marketValue !== undefined);
 
@@ -29,21 +30,72 @@ export default function Planner(ctx: Ctx) {
       <div className="stats">
         <Stat label={`Vrijstelling ${year} nog over`} value={fmtEUR0(y.exemptionRemaining)} tone="accent" sub={`${daysLeft} dagen tot 31/12`} />
         <Stat label="Al belastbaar dit jaar" value={fmtEUR0(y.taxable)} sub={`belasting ${fmtEUR(y.tax)}`} tone={y.taxable > 0 ? 'neg' : ''} />
-        <Stat label="Onbenut naar volgend jaar" value={fmtEUR0(y.carriedForward)} sub={`max. ${fmtEUR0(data.settings.carryPerYear)} schuift door (5 jaar geldig)`} />
+        <Stat label="Schuift door naar volgend jaar" value={fmtEUR0(y.carriedForward)} sub={`enkel wat je van de eerste ${fmtEUR0(data.settings.carryPerYear)} niet gebruikt (5 jaar geldig)`} />
       </div>
 
-      <Card title="1 · Vrijstelling opgebruiken: verkopen en meteen terugkopen">
+      <Card title="Vrijstelling opgebruiken: verkopen en meteen terugkopen">
         <p>
           Winst binnen je vrijstelling is belastingvrij. Verkoop je en koop je meteen terug, dan stijgt je fiscale aankoopprijs zonder dat
-          je belasting betaalt; later betaal je dus minder. Onbenutte vrijstelling gaat grotendeels verloren (slechts {fmtEUR0(data.settings.carryPerYear)} schuift door). Doe dit liefst
-          in december, als je weet wat je dat jaar nog verkoopt.
+          je belasting betaalt; later betaal je dus minder. Wat je dit jaar niet gebruikt, is weg, op de eerste {fmtEUR0(data.settings.carryPerYear)} na:
+          die schuift door, voor zover je ze niet aansprak. Doe dit liefst in december, als je weet wat je dat jaar nog verkoopt.
         </p>
         {y.exemptionRemaining <= 0 ? (
           <p className="muted">Je vrijstelling voor {year} is al opgebruikt.</p>
         ) : harvest.length === 0 ? (
           <p className="muted">Geen posities met latente winst (of koersen ontbreken).</p>
         ) : (
-          <div className="table-wrap">
+          <>
+          {plan ? (
+            <div className="harvest-plan">
+              <h3>Zo gebruik je je resterende {fmtEUR0(y.exemptionRemaining)}</h3>
+              <ol className="plan-steps">
+                {plan.steps.map((s) => (
+                  <li key={s.holding.key}>
+                    <span className="what">
+                      Verkoop {fmtNum(s.quantity)} st. {name(s.holding.assetId)} en koop ze meteen terug
+                    </span>
+                    <span className="muted small">
+                      {accName(s.holding.accountId)} · ≈ {fmtEUR0(s.saleAmount)} aan {fmtEUR(s.price)} per stuk
+                    </span>
+                    <span>
+                      Belastingvrije winst <strong className="pos">{fmtEUR0(s.gain)}</strong> · kosten {fmtEUR(s.costs)}
+                    </span>
+                    {s.withheldByBank > 0 && <span className="muted small">Je bank houdt ± {fmtEUR(s.withheldByBank)} in. Dat vraag je terug via je aangifte.</span>}
+                  </li>
+                ))}
+              </ol>
+              <div className="plan-total">
+                <span>
+                  <small className="muted">Winst belastingvrij</small>
+                  <b>{fmtEUR0(plan.gain)}</b>
+                </span>
+                <span>
+                  <small className="muted">Later bespaard</small>
+                  <b>{fmtEUR(plan.taxSaved)}</b>
+                </span>
+                <span>
+                  <small className="muted">Kosten nu</small>
+                  <b>{fmtEUR(plan.costs)}</b>
+                </span>
+                <span>
+                  <small className="muted">Netto voordeel</small>
+                  <b className={signClass(plan.netBenefit)}>{fmtEUR(plan.netBenefit)}</b>
+                </span>
+              </div>
+              <p className="muted small">
+                {plan.carryLost > 0
+                  ? `Met dit plan vervalt de ${fmtEUR0(plan.carryLost)} die anders naar volgend jaar zou doorschuiven (waard: hoogstens ${fmtEUR(plan.carryLostValue)} belasting). Dat is al afgetrokken van het netto voordeel. `
+                  : ''}
+                Hele stuks, naar beneden afgerond; na het plan blijft er {fmtEUR0(plan.roomLeft)} vrijstelling over. “Later bespaard” krijg je pas als je later boven je vrijstelling verkoopt. De
+                koersen zijn die van nu: kijk ze na vlak voor je verkoopt.
+              </p>
+            </div>
+          ) : (
+            <p className="muted">Bij geen enkele positie weegt het voordeel op tegen de kosten van verkopen en terugkopen.</p>
+          )}
+          <details className="more">
+            <summary>Elke positie apart bekijken</summary>
+          <TableWrap>
             <table>
               <thead>
                 <tr>
@@ -74,13 +126,13 @@ export default function Planner(ctx: Ctx) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
+            <p className="muted small">
+              Elke rij is apart berekend, alsof je alleen die positie gebruikt: de vrijstelling kan je maar één keer gebruiken. Rond het aantal stuks af naar beneden.
+            </p>
+          </details>
+          </>
         )}
-        <p className="muted small">
-          Per rij afzonderlijk berekend (de vrijstelling kan je maar één keer gebruiken). “Later bespaard” is de belasting die je bespaart als je
-          later boven je vrijstelling verkoopt. Rond het aantal stuks af naar beneden. Gebruik je een Belgische bank, dan houdt die 10% in;
-          die krijg je terug via je aangifte.
-        </p>
         <Help title="Is verkopen en terugkopen toegestaan?">
           België kent geen specifieke ‘wash sale’-regel zoals de VS. De algemene antimisbruikbepaling bestaat wel; binnen je jaarlijkse
           vrijstelling wordt dit doorgaans als normaal beheer gezien, maar laat je bij twijfel adviseren. Bij koersbewegingen tussen verkoop en
@@ -89,7 +141,7 @@ export default function Planner(ctx: Ctx) {
       </Card>
 
       {y.taxable > 0 && (
-        <Card title="2 · Belastbare winst verlagen met verliezen">
+        <Card title="Belastbare winst verlagen met verliezen">
           <p>
             Je zit dit jaar {fmtEUR0(y.taxable)} boven je vrijstelling. Minderwaarden uit hetzelfde jaar mag je aftrekken; ze schuiven niet door naar
             volgend jaar.
@@ -113,12 +165,12 @@ export default function Planner(ctx: Ctx) {
       )}
 
       {shield.length > 0 && (
-        <Card title="3 · Historische aankoopprijs: verkopen vóór 31/12/2030?">
+        <Card title="Historische aankoopprijs: verkopen vóór 31/12/2030?">
           <p>
             Voor deze posities ligt je oude aankoopprijs hoger dan de koers op 31/12/2025. Verkoop je ze uiterlijk op{' '}
             {data.settings.historicalCostDeadline.split('-').reverse().join('/')}, dan mag je die hogere prijs gebruiken.
           </p>
-          <div className="table-wrap">
+          <TableWrap>
             <table>
               <thead>
                 <tr>
@@ -143,7 +195,7 @@ export default function Planner(ctx: Ctx) {
                 })}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         </Card>
       )}
 
@@ -165,7 +217,7 @@ function SaleSimulator({ data, holdings, today }: Ctx) {
   const sim = h && q && p && date >= '2026-01-01' ? simulateSale(data, { accountId: h.accountId, assetId: h.assetId, quantity: Math.min(q, h.quantity), pricePerUnit: p, date }) : null;
 
   return (
-    <Card title="4 · Verkoop simuleren">
+    <Card title="Verkoop simuleren">
       {holdings.length === 0 ? (
         <p className="muted">Geen posities.</p>
       ) : (
@@ -228,7 +280,7 @@ function SpreadPlanner({ data, holdings, today }: Ctx) {
   const ex = exemptionForYear(data.settings, Number(today.slice(0, 4)));
   const rows = spreadTable(g, ex, data.settings.taxRate);
   return (
-    <Card title="5 · Grote winst in één keer of gespreid?">
+    <Card title="Grote winst in één keer of gespreid?">
       <p>
         Wil je een grote positie verkopen (bv. voor een huis)? Door de verkoop over meerdere kalenderjaren te spreiden, gebruik je elk jaar
         opnieuw je vrijstelling. Verkopen eind december en begin januari ligt maar enkele dagen uit elkaar, maar telt als twee jaren.
@@ -237,7 +289,7 @@ function SpreadPlanner({ data, holdings, today }: Ctx) {
         Latente meerwaarde die je wil realiseren (€)
         <NumInput value={g} onChange={setGain} />
       </label>
-      <div className="table-wrap">
+      <TableWrap>
         <table>
           <thead>
             <tr>
@@ -258,7 +310,7 @@ function SpreadPlanner({ data, holdings, today }: Ctx) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableWrap>
       <p className="muted small">Vereenvoudigd: zelfde koers, geen andere verkopen, vrijstelling {fmtEUR0(ex)} per jaar zonder overdracht.</p>
     </Card>
   );

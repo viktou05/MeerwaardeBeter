@@ -32,6 +32,8 @@ export interface Ctx {
   go: (t: Tab) => void;
   /** Koersen automatisch bijwerken. */
   prices?: PriceCtl;
+  /** Back-up en voorbeeld van de hele app (plan én portefeuille). */
+  tools?: { download: () => void; upload: (f: File) => void; loadDemo: () => void };
 }
 
 /** Het deel Meerwaardebelasting: de vroegere aparte site, nu een onderdeel van Later. */
@@ -61,7 +63,7 @@ export default function Meerwaarde(props: Omit<Ctx, 'go'>) {
       {tab === 'jaar' && <YearReport {...ctx} />}
       {tab === 'instellingen' && <SettingsPanel {...ctx} />}
       <p className="muted small note">
-        Regels: FIFO, kosten niet aftrekbaar, onbenutte vrijstelling tot € 1.000 per jaar overdraagbaar. Schatting, geen fiscaal advies.
+        Regels: FIFO per rekening, kosten niet aftrekbaar, en van je vrijstelling schuift enkel het ongebruikte deel van de eerste € 1.000 door. Schatting, geen fiscaal advies.
       </p>
     </div>
   );

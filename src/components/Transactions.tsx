@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Ctx } from '../Meerwaarde';
-import { Card, NumInput, AssetInput, Help } from './ui';
+import { Card, NumInput, AssetInput, Help, TableWrap } from './ui';
 import { fmtEUR, fmtNum, fmtDate, signClass } from '../format';
 import { findOrCreateAsset, uid } from '../store';
 import { simulateSale } from '../engine/planner';
@@ -77,7 +77,7 @@ export default function Transactions(ctx: Ctx) {
         {list.length === 0 ? (
           <p className="muted">Nog geen transacties. Voeg ze hierboven toe, of importeer het CSV-bestand van je broker.</p>
         ) : (
-          <div className="table-wrap">
+          <TableWrap>
             <table>
               <thead>
                 <tr>
@@ -126,7 +126,7 @@ export default function Transactions(ctx: Ctx) {
                 })}
               </tbody>
             </table>
-          </div>
+          </TableWrap>
         )}
       </Card>
       {importOpen && <ImportDialog mode="transacties" onClose={() => setImportOpen(false)} {...ctx} />}
@@ -135,11 +135,11 @@ export default function Transactions(ctx: Ctx) {
   );
 }
 
-function QuickAdd({ data, update, editing, onDone }: Ctx & { editing: Transaction | null; onDone: () => void }) {
+function QuickAdd({ data, update, today, editing, onDone }: Ctx & { editing: Transaction | null; onDone: () => void }) {
   const lastAcc = getLastAcc();
   const init = editing;
   const [type, setType] = useState<TxType>(init?.type ?? 'verkoop');
-  const [date, setDate] = useState(init?.date ?? new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(init?.date ?? today);
   const [accountId, setAccountId] = useState(init?.accountId ?? (data.accounts.some((a) => a.id === lastAcc) ? lastAcc : data.accounts[0].id));
   const [toAccountId, setToAccountId] = useState(init?.toAccountId ?? data.accounts.find((a) => a.id !== accountId)?.id ?? '');
   const [asset, setAsset] = useState(init ? data.assets.find((a) => a.id === init.assetId)?.name ?? '' : '');

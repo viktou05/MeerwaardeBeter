@@ -7,7 +7,7 @@ export const RIZIV = {
   /** Eerste jaar: 60% van het begrensde brutoloon. */
   year1Rate: 0.6,
   year1MaxDay: 113.62,
-  /** Na één jaar (invaliditeit). De percentages zijn de gangbaar geciteerde; de maxima komen van het RIZIV. */
+  /** Na één jaar (invaliditeit): 65, 55 of 40% volgens gezinssituatie (RIZIV). Maxima = percentage x loongrens per dag vanaf 1/9/2026. */
   laterRate: { gezinslast: 0.65, alleenstaand: 0.55, samenwonend: 0.4 } as Record<Family, number>,
   laterMaxDay: { gezinslast: 122.95, alleenstaand: 104.28, samenwonend: 76.21 } as Record<Family, number>,
   daysPerMonth: 26,
