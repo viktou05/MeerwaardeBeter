@@ -30,6 +30,10 @@ Zonder account staat alles alleen in de browser, en browsers kunnen die opslag w
 - **Beveiliging**: Content-Security-Policy en andere koppen in `vercel.json`, een rem op het aantal verzoeken per adres, grenzen op bestandsgrootte en aantal bestanden.
 - **Juridisch**: `public/privacy.html` en `public/voorwaarden.html`. Geen cookies, geen analytics.
 
+## Koersen
+
+`api/quotes.js` zoekt per positie: eerst op ISIN bij Tradegate (en justETF voor fondsen), crypto bij Bitvavo, en daarna Yahoo. Yahoo weigert verzoeken van servers geregeld. Voor Amerikaanse aandelen en ETF's is er daarom Finnhub, een officiële koersdienst met gratis sleutel (60 verzoeken per minuut): maak een account op finnhub.io en zet de sleutel als `FINNHUB_API_KEY` bij de Environment Variables van het Vercel-project, daarna Redeploy. De sleutel blijft op de server. Dollarkoersen worden omgerekend met de referentiekoers van de ECB. Een positie zonder ticker of ISIN (een hele portefeuille als één lijn) wordt niet opgezocht: daar vul je zelf de waarde in.
+
 ## Rekenregels van de meerwaardebelasting (`src/engine/tax.ts`)
 
 - 10% op gerealiseerde meerwaarden sinds 1/1/2026, minwaarden enkel aftrekbaar in hetzelfde jaar, kosten en taksen niet aftrekbaar.

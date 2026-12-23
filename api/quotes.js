@@ -161,6 +161,31 @@ function ecbRates() {
   });
 }
 
+// Finnhub: officiële koersdienst met een gratis sleutel, voor Amerikaanse aandelen en ETF's. Yahoo weigert verzoeken
+// van servers geregeld, en niet alles staat op Tradegate. De sleutel staat als FINNHUB_API_KEY in de instellingen
+// van het Vercel-project en komt nooit in de browser. Zonder sleutel wordt deze bron gewoon overgeslagen.
+async function finnhubGet(path) {
+  const r = await fetch(`https://finnhub.io/api/v1${path}`, { headers: { 'X-Finnhub-Token': process.env.FINNHUB_API_KEY }, signal: AbortSignal.timeout(6000) });
+  if (r.status === 401 || r.status === 403) throw new Error('Finnhub weigert de sleutel');
+  if (r.status === 429) throw new Error('Finnhub: even te veel verzoeken');
+  if (!r.ok) throw new Error(`Finnhub ${r.status}`);
+  return r.json();
+}
+async function finnhub(it, isin) {
+  let symbol = it.ticker;
+  if (!symbol && isin) {
+    // Enkel een ISIN: eerst de Amerikaanse ticker erbij zoeken (noteringen buiten de VS hebben een achtervoegsel zoals .DE)
+    const hits = (await finnhubGet(`/search?q=${encodeURIComponent(isin)}`))?.result ?? [];
+    symbol = hits.find((x) => x.symbol && !x.symbol.includes('.'))?.symbol;
+  }
+  if (!symbol) throw new Error('niet gevonden bij Finnhub');
+  const q = await finnhubGet(`/quote?symbol=${encodeURIComponent(symbol)}`);
+  if (!(q?.c > 0)) throw new Error('geen koers bij Finnhub');
+  return { price: await toEUR(q.c, 'USD'), symbol, currency: 'USD', exchange: 'VS', found: it.ticker ? 'ticker' : 'ISIN', source: 'Finnhub', time: q.t > 0 ? new Date(q.t * 1000).toISOString() : new Date().toISOString() };
+}
+/** Komt dit in aanmerking voor een Amerikaanse koers? Een gewone ticker (XOM, IONQ, BRK.B) zonder ISIN of met een Amerikaanse, of enkel een Amerikaanse ISIN. */
+const american = (it, isin) => it.type !== 'Fonds' && it.type !== 'Obligatie' && (it.ticker ? /^[A-Z]{1,5}([.-][A-Z])?$/.test(it.ticker) && (!isin || /^US/.test(isin)) : /^US/.test(isin || ''));
+
 const bitvavoCache = new Map();
 async function cryptoPrices() {
   return cached(bitvavoCache, 'all', () => getJSON('https://api.bitvavo.com/v2/ticker/price').then((list) => new Map(list.map((x) => [x.market, Number(x.price)]))));
@@ -201,6 +226,14 @@ async function quoteOne(it) {
       }
     }
   }
+  const us = !yahooSymbol && american(it, isin);
+  if (us && process.env.FINNHUB_API_KEY) {
+    try {
+      return await finnhub(it, isin);
+    } catch (e) {
+      errors.push(e.message);
+    }
+  }
   try {
     const res = await resolveSymbol({ ...it, isin, symbol: yahooSymbol });
     if (!res) throw new Error(isin ? 'niet gevonden' : 'niet gevonden: vul een ISIN in');
@@ -210,7 +243,8 @@ async function quoteOne(it) {
   } catch (e) {
     errors.push(/429/.test(e.message) ? 'Yahoo blokkeert even' : e.message);
   }
-  return { error: isin ? errors.join(', ') : 'geen ISIN: vul de ISIN in, dan zoekt Later de koers op bij Tradegate' };
+  if (us && !process.env.FINNHUB_API_KEY) errors.push('voor Amerikaanse aandelen is de koersdienst Finnhub nog niet ingesteld');
+  return { error: isin || us ? errors.join(', ') : 'geen ISIN: vul de ISIN in, dan zoekt Later de koers op bij Tradegate' };
 }
 
 async function pool(items, n, fn) {
