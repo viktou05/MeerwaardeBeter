@@ -44,10 +44,38 @@ const short = (v: number) => {
 };
 const day = (iso: string, today: string) => (iso === today ? 'vandaag' : fmtDate(iso));
 
-export default function HistoryChart({ points, today }: { points: HistoryPoint[]; today: string }) {
+export const RANGES = [
+  { id: '1w', label: '1 week', days: 7, months: 0 },
+  { id: '1m', label: '1 maand', days: 0, months: 1 },
+  { id: '1j', label: '1 jaar', days: 0, months: 12 },
+  { id: '5j', label: '5 jaar', days: 0, months: 60 },
+  { id: 'alles', label: 'Alles', days: 0, months: 0 },
+] as const;
+export type RangeId = (typeof RANGES)[number]['id'];
+
+/**
+ * De punten binnen de gekozen periode. Valt het begin van de periode tussen twee standen, dan start de lijn op de
+ * laatste stand van daarvoor, zodat je ook de groei over de hele periode ziet.
+ */
+export function inRange(all: HistoryPoint[], range: RangeId, today: string): HistoryPoint[] {
+  const r = RANGES.find((x) => x.id === range);
+  if (!r || (!r.days && !r.months)) return all;
+  // Op de kalender terugtellen: "1 jaar" is dezelfde dag een jaar eerder, ook over een schrikkeljaar heen.
+  const d = new Date(`${today}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - r.days);
+  d.setUTCMonth(d.getUTCMonth() - r.months);
+  const from = d.toISOString().slice(0, 10);
+  const inside = all.filter((p) => p.date >= from);
+  const before = all.filter((p) => p.date < from).pop();
+  return before && inside.length < all.length ? [{ ...before, date: from }, ...inside] : inside;
+}
+
+export default function HistoryChart({ points: all, today }: { points: HistoryPoint[]; today: string }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(720);
   const [hover, setHover] = useState<number | null>(null);
+  const [range, setRange] = useState<RangeId>('alles');
+  const points = inRange(all, range, today);
   useLayoutEffect(() => {
     const el = wrap.current;
     if (!el) return;
@@ -58,7 +86,24 @@ export default function HistoryChart({ points, today }: { points: HistoryPoint[]
     return () => ro.disconnect();
   }, []);
 
-  if (points.length < 2) return null;
+  if (all.length < 2) return null;
+  const picker = (
+    <div className="seg range" role="group" aria-label="Periode">
+      {RANGES.map((r) => (
+        <button key={r.id} type="button" className={range === r.id ? 'on' : ''} aria-pressed={range === r.id} onClick={() => { setRange(r.id); setHover(null); }}>
+          {r.label}
+        </button>
+      ))}
+    </div>
+  );
+  if (points.length < 2) {
+    return (
+      <div className="chart history" ref={wrap}>
+        {picker}
+        <p className="muted">Voor deze periode is er nog maar één stand. Kies een langere periode, of kom later terug.</p>
+      </div>
+    );
+  }
   const first = points[0];
   const last = points[points.length - 1];
   const split = points.some((p) => Math.abs(p.net - p.financial) > 0.5);
@@ -93,8 +138,20 @@ export default function HistoryChart({ points, today }: { points: HistoryPoint[]
   const tipLeft = h ? Math.min(w - 190, Math.max(4, x(h.date) + 12)) : 0;
   const diff = last.net - first.net;
 
+  const pctChange = Math.abs(first.net) > 0.5 ? (diff / Math.abs(first.net)) * 100 : undefined;
+
   return (
     <div className="chart history" ref={wrap}>
+      <div className="history-head">
+        {picker}
+        <p className={diff >= 0 ? 'pos' : 'neg'}>
+          <strong>
+            {diff >= 0 ? '+' : '−'} {fmtEUR0(Math.abs(diff))}
+          </strong>
+          {pctChange !== undefined && <> ({pctChange >= 0 ? '+' : '−'}{Math.abs(pctChange).toLocaleString('nl-BE', { maximumFractionDigits: 1 })}%)</>}
+          <span className="muted"> sinds {fmtDate(first.date)}</span>
+        </p>
+      </div>
       <svg
         width={w}
         height={H}
