@@ -7,8 +7,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes
 
 type BtnProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'>;
 
-export function HoldButton({ onConfirm, ms = 800, className = '', children, label = 'Houd vast om te verwijderen', ...rest }: BtnProps & { onConfirm: () => void; ms?: number; label?: string; children: ReactNode }) {
+export function HoldButton({ onConfirm, ms = 800, className = '', children, label = 'Houd vast om te verwijderen', collapse, ...rest }: BtnProps & { collapse?: string; onConfirm: () => void; ms?: number; label?: string; children: ReactNode }) {
   const [p, setP] = useState(0);
+  const el = useRef<HTMLButtonElement>(null);
   const [hint, setHint] = useState(false);
   const raf = useRef(0);
   const holding = useRef(false);
@@ -26,7 +27,8 @@ export function HoldButton({ onConfirm, ms = 800, className = '', children, labe
       done.current = true;
       holding.current = false;
       navigator.vibrate?.(12);
-      onConfirm();
+      // collapse = selector van de rij rond de knop: die klapt eerst dicht, daarna pas verdwijnt ze echt.
+      collapseOut(collapse ? el.current?.closest<HTMLElement>(collapse) : null, onConfirm);
       prog.current = 0;
       setP(0);
       return;
@@ -58,6 +60,7 @@ export function HoldButton({ onConfirm, ms = 800, className = '', children, labe
   const aria = rest['aria-label'];
   return (
     <button
+      ref={el}
       type="button"
       {...rest}
       className={`hold ${className} ${p > 0 ? 'holding' : ''}`}
@@ -160,4 +163,60 @@ export function useGlide(ref: RefObject<HTMLElement | null>, selector: string, d
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
+}
+
+// Een rij die verdwijnt klapt eerst dicht, zodat de lijst zichtbaar de plaats inneemt in plaats van te verspringen.
+// Tabelrijen kunnen niet dichtklappen en vervagen alleen. Wie minder beweging vraagt, krijgt de wijziging meteen.
+export function collapseOut(el: HTMLElement | null | undefined, done: () => void) {
+  if (!el || !el.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return done();
+  const cs = getComputedStyle(el);
+  const from = { height: `${el.getBoundingClientRect().height}px`, opacity: 1, marginTop: cs.marginTop, marginBottom: cs.marginBottom, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom };
+  const to = { height: '0px', opacity: 0, marginTop: '0px', marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px' };
+  const row = cs.display === 'table-row';
+  el.style.overflow = 'hidden';
+  const a = row ? el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-out', fill: 'forwards' }) : el.animate([from, to], { duration: 260, easing: 'cubic-bezier(0.3, 0, 0.2, 1)', fill: 'forwards' });
+  let fired = false;
+  const finish = () => {
+    if (fired) return;
+    fired = true;
+    done();
+  };
+  a.onfinish = finish;
+  a.oncancel = finish;
+}
+
+const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+// Een getal waarvan elk cijfer naar zijn nieuwe waarde rolt als het verandert. De eerste keer staat het er gewoon.
+// Met een id onthoudt het wat het laatst toonde: kom je terug op de pagina nadat het getal veranderde, dan rolt het
+// van de vorige naar de nieuwe waarde. Schermlezers krijgen de gewone tekst; de kolommen zijn voor hen verborgen.
+const lastShown = new Map<string, string>();
+export function RollingNumber({ text, className = '', id }: { text: string; className?: string; id?: string }) {
+  const [shown, setShown] = useState(() => (id && lastShown.get(id)) || text);
+  useEffect(() => {
+    if (id) lastShown.set(id, text);
+    const r = requestAnimationFrame(() => setShown(text));
+    return () => cancelAnimationFrame(r);
+  }, [text, id]);
+  const chars = [...String(shown)];
+  const n = chars.length;
+  return (
+    <span className={`roll ${className}`}>
+      <span className="sr-only">{text}</span>
+      {chars.map((c, i) =>
+        /\d/.test(c) ? (
+          <span key={n - i} className="roll-col" aria-hidden="true">
+            <span className="roll-strip" style={{ ['--d' as string]: c, transitionDelay: `${Math.min(n - 1 - i, 8) * 30}ms` }}>
+              {DIGITS.map((d) => (
+                <span key={d}>{d}</span>
+              ))}
+            </span>
+          </span>
+        ) : (
+          <span key={`s${n - i}`} className="roll-sep" aria-hidden="true">
+            {c === ' ' ? '\u00a0' : c}
+          </span>
+        ),
+      )}
+    </span>
+  );
 }

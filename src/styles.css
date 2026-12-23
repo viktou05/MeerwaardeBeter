@@ -624,3 +624,12 @@ details.more[open] > summary { margin-bottom: 8px; }
 @media (min-width: 721px) and (max-width: 1420px) { .account-btn span { display: none; } .account-btn { padding: 8px; } }
 .modal.account a { color: var(--accent); font-weight: 600; }
 .foot-actions a.link { font-weight: 600; font-size: 0.78rem; color: var(--accent); }
+
+/* ---- Rollende cijfers en dichtklappende rijen ---- */
+.roll { display: inline-flex; align-items: baseline; position: relative; font-variant-numeric: tabular-nums; user-select: none; }
+.roll-col, .roll-sep { display: block; height: 1.15em; line-height: 1.15em; }
+.roll-col { overflow: hidden; }
+.roll-strip { display: block; transform: translateY(calc(var(--d) * -1.15em)); transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
+.roll-strip > span { display: block; height: 1.15em; }
+@media (prefers-reduced-motion: reduce) { .roll-strip { transition: none; } }
+.answer .big .roll, .answer .big .roll span { font-size: inherit; font-weight: inherit; letter-spacing: inherit; color: inherit; }

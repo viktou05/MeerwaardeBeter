@@ -117,7 +117,7 @@ export default function Transactions(ctx: Ctx) {
                         <button className="icon" title="Bewerken" onClick={() => { setEditing(t); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
                           ✎
                         </button>
-                        <HoldButton className="icon hold-ring" aria-label="Verwijderen" onConfirm={() => update((d) => ({ ...d, transactions: d.transactions.filter((x) => x.id !== t.id) }))}>
+                        <HoldButton className="icon hold-ring" aria-label="Verwijderen" collapse="tr" onConfirm={() => update((d) => ({ ...d, transactions: d.transactions.filter((x) => x.id !== t.id) }))}>
                           ✕
                         </HoldButton>
                       </td>

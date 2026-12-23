@@ -7,6 +7,7 @@ import { fmtDate, fmtEUR0 } from '../format';
 import { BE_MIX, groupFor, PEER_SOURCE, peerHeadline, placeAt, SINCE_2021, START_AGE, START_VALUE, type PeerResult } from '../plan/peers';
 import { exposureOf, FUNDS, guessProfile, SECTOR_LABEL, type Exposure, type Sector } from '../plan/sectors';
 import { W_CLASSES, type Wealth, type WClass, type WItem } from '../plan/wealth';
+import { RollingNumber } from '../components/Motion';
 
 const ASSET_TYPES: AssetType[] = ['ETF', 'Fonds', 'Aandeel', 'Obligatie', 'Crypto', 'Andere'];
 const label = (k: WClass) => W_CLASSES.find((c) => c.key === k)!.label;
@@ -302,7 +303,9 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; assets: As
     <div className="home vermogen">
       <section className="answer">
         <h1 className="kicker">Je vermogen vandaag</h1>
-        <div className="big">{fmtEUR0(w.net)}</div>
+        <div className="big">
+          <RollingNumber id="vermogen" text={fmtEUR0(w.net)} />
+        </div>
         {(w.property > 0 || w.debt > 0) && (
           <p className="lead">
             Spaargeld en beleggingen {fmtEUR0(w.financial)}
