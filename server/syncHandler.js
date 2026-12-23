@@ -1,14 +1,17 @@
-// Versleutelde synchronisatie van Later tussen toestellen.
-// De server bewaart per synchronisatiecode één bestand met versleutelde inhoud. Hij kent de code niet:
-// de browser leidt er een sleutel (om te versleutelen) en een id (de bestandsnaam) uit af, en stuurt enkel het id.
+// Versleutelde synchronisatie en accounts van Later (en van Sidequest, dat dit eindpunt meegebruikt).
+// De server bewaart bestanden met versleutelde inhoud onder een id van 64 hex-tekens. Hij kent geen e-mailadres,
+// wachtwoord of code: de browser leidt daaruit een sleutel (om te versleutelen) en een id (de bestandsnaam) af,
+// en stuurt enkel het id. Wie het id kent, mag het bestand lezen, vervangen en verwijderen.
+// Per account zijn er drie bestanden: de gegevens, het wachtwoordbestand en het bestand bij de herstelcode.
 //   GET  /api/sync?ping=1          -> { ok, configured }
 //   GET  /api/sync?id=<64 hex>     -> { ok, found, etag, at, body }
 //   PUT  /api/sync  { id, body, at, ifMatch }   ifMatch = etag van de versie waarop je verder werkte, of null om aan te maken
 //        -> { ok, etag } | 409 { error: 'conflict' } als er ondertussen een andere versie staat
+//   DELETE /api/sync?id=<64 hex>   -> { ok }
 
 const ID_RE = /^[0-9a-f]{64}$/;
 const MAX_BODY = 2_000_000; // tekens base64; ruim boven wat een persoonlijk plan ooit wordt
-const MAX_FILES = 10; // zoveel verschillende synchronisatiecodes mogen er bestaan
+const MAX_FILES = 900; // drie bestanden per account: ruimte voor 300 accounts
 // Etags vergelijken zonder aanhalingstekens of W/-voorvoegsel, zodat de schrijfwijze geen valse conflicten geeft.
 const bare = (e) => String(e || '').replace(/^W\//, '').replace(/"/g, '');
 
@@ -49,7 +52,14 @@ export function makeSyncHandler(store) {
         // De etag opnieuw uitlezen: dat is exact de waarde die een volgende GET teruggeeft.
         return res.status(200).json({ ok: true, etag: (await store.read(id))?.etag ?? w.etag });
       }
-      res.setHeader('Allow', 'GET, PUT, POST');
+      if (req.method === 'DELETE') {
+        const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+        const id = String(req.query?.id || b.id || '');
+        if (!ID_RE.test(id)) return res.status(400).json({ ok: false, error: 'bad_id' });
+        await store.remove(id);
+        return res.status(200).json({ ok: true });
+      }
+      res.setHeader('Allow', 'GET, PUT, POST, DELETE');
       return res.status(405).json({ ok: false, error: 'method' });
     } catch (e) {
       return res.status(500).json({ ok: false, error: 'server', detail: String(e?.message || e).slice(0, 200) });
@@ -72,6 +82,9 @@ export function memoryStore() {
       const etag = `"m${++n}"`;
       files.set(id, { text, etag });
       return { etag };
+    },
+    remove: async (id) => {
+      files.delete(id);
     },
   };
 }

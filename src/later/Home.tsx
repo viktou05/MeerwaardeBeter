@@ -36,7 +36,7 @@ export default function Home(ctx: PlanCtx) {
           </button>
           {' · '}
           <button className="link" onClick={openSync}>
-            Gegevens terughalen met je synchronisatiecode
+            Inloggen of account maken
           </button>
         </p>
       </section>

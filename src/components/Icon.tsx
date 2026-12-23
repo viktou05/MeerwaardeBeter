@@ -1,6 +1,7 @@
 // Kleine set lijniconen (24x24, stroke). Decoratief: de tekst ernaast draagt de betekenis.
 const PATHS: Record<string, string[]> = {
   x: ['M18 6 6 18', 'M6 6l12 12'],
+  user: ['M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2', 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'],
   check: ['M20 6 9 17l-5-5'],
   plus: ['M5 12h14', 'M12 5v14'],
   chevron: ['m6 9 6 6 6-6'],

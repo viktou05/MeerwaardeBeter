@@ -1,6 +1,7 @@
-// Je gegevens veilig houden: meldingen bovenaan (conflict, teruggezet, back-up) en het venster Synchronisatie.
+// Je gegevens veilig houden: meldingen bovenaan (conflict, teruggezet, back-up). Het venster Account staat in AccountDialog.tsx.
 import { useState } from 'react';
-import { cleanCode, formatCode, validCode, type SyncCtl } from '../sync';
+import type { SyncCtl } from '../sync';
+import type { Account } from '../account';
 import { fmtDate } from '../format';
 
 const BACKUP = 'later.backup.v1';
@@ -43,20 +44,22 @@ const when = (iso?: string) => {
   return `${fmtDate(iso.slice(0, 10))} om ${d.toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' })}`;
 };
 
-export function syncLine(s: SyncCtl): string {
+/** De regel onderaan: wie er ingelogd is en hoe het met de synchronisatie staat. */
+export function syncLine(s: SyncCtl, account: Account | null): string {
+  const who = account ? `Ingelogd als ${account.email} · ` : '';
   switch (s.status) {
     case 'off':
-      return 'Synchronisatie staat uit';
+      return 'Inloggen of account maken';
     case 'busy':
-      return 'Bezig met synchroniseren…';
+      return `${who}bezig met synchroniseren…`;
     case 'conflict':
       return 'Twee versies: kies bovenaan welke je houdt';
     case 'unavailable':
-      return 'Synchronisatie wacht op de cloudopslag';
+      return `${who}de cloudopslag is niet bereikbaar`;
     case 'error':
-      return 'Synchronisatie lukte niet';
+      return `${who}synchroniseren lukte niet`;
     default:
-      return s.at ? `Gesynchroniseerd op ${when(s.at)}` : 'Synchronisatie staat aan';
+      return `${who}${s.at ? `gesynchroniseerd op ${when(s.at)}` : 'synchronisatie staat aan'}`.replace(/^./, (c) => c.toUpperCase());
   }
 }
 
@@ -73,7 +76,7 @@ export function KeepBanners(props: { sync: SyncCtl; today: string; hasData: bool
           <strong>Er zijn twee verschillende versies van je gegevens.</strong>
           <p>
             Op dit toestel heb je iets aangepast, en ondertussen kwam er in de cloud een andere versie bij{sync.conflict.at ? ` (bewaard op ${when(sync.conflict.at)})` : ''}. Welke wil je houden? De
-            andere blijft op dit toestel staan als reservekopie, die je kan downloaden bij Synchronisatie.
+            andere blijft op dit toestel staan als reservekopie, die je kan downloaden bij je account.
           </p>
           <div className="card-actions">
             <button onClick={() => void sync.resolve('local')}>De versie van dit toestel</button>
@@ -97,18 +100,17 @@ export function KeepBanners(props: { sync: SyncCtl; today: string; hasData: bool
       {due && !sync.conflict && (
         <div className="card warn" role="status">
           <strong>{b.at ? `Je laatste back-up is van ${fmtDate(b.at.slice(0, 10))}.` : 'Je gegevens staan alleen in deze browser.'}</strong>
-          <p>Wist de browser zijn opslag, dan is alles weg. Download een back-up, of zet de synchronisatie aan: dan bewaart Later zelf een versleutelde kopie.</p>
+          <p>Wist de browser zijn opslag, dan is alles weg. Maak een gratis account: dan bewaart Later zelf een versleutelde kopie en zie je alles ook op je andere toestellen. Of download een back-up.</p>
           <div className="card-actions">
+            <button onClick={openSync}>Account maken of inloggen</button>
             <button
+              className="secondary"
               onClick={() => {
                 download();
                 force((n) => n + 1);
               }}
             >
               Back-up downloaden
-            </button>
-            <button className="secondary" onClick={openSync}>
-              Synchronisatie instellen
             </button>
             <button
               className="link"
@@ -122,172 +124,6 @@ export function KeepBanners(props: { sync: SyncCtl; today: string; hasData: bool
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-const isStandalone = () => {
-  try {
-    return window.matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
-  } catch {
-    return false;
-  }
-};
-
-export function SyncDialog(props: { sync: SyncCtl; onClose: () => void }) {
-  const { sync, onClose } = props;
-  const [code, setCode] = useState('');
-  const [msg, setMsg] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const act = async (fn: () => Promise<void>) => {
-    setBusy(true);
-    setMsg('');
-    try {
-      await fn();
-    } catch (e) {
-      setMsg(e instanceof Error ? e.message : 'Dat lukte niet.');
-    } finally {
-      setBusy(false);
-    }
-  };
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(sync.code ?? '');
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setMsg('Kopiëren lukte niet: selecteer de code en kopieer ze zelf.');
-    }
-  };
-  const on = sync.status !== 'off';
-
-  return (
-    <div className="modal-bg" onClick={onClose}>
-      <div className="modal narrow" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Synchronisatie en back-up">
-        <div className="card-head">
-          <h2>Synchronisatie</h2>
-          <button className="secondary" onClick={onClose}>
-            Sluiten
-          </button>
-        </div>
-
-        {!on && (
-          <>
-            <p>
-              Later bewaart alles in deze browser. Met synchronisatie komt er een versleutelde kopie in de cloud bij: je gsm en je computer tonen dan hetzelfde, en is de opslag van je browser ooit
-              leeg, dan zet Later alles terug.
-            </p>
-            <p className="muted small">
-              Alles wordt op je toestel versleuteld met een code die alleen jij hebt. De server bewaart alleen onleesbare tekst en kent je code niet. De cloudopslag pauzeert niet als je de app een
-              tijd niet opent.
-            </p>
-            <div className="card-actions">
-              <button disabled={busy} onClick={() => void act(sync.enable)}>
-                Synchronisatie aanzetten
-              </button>
-            </div>
-            <h3>Ik heb al een code</h3>
-            <p className="muted small">Van een ander toestel, of van vóór je browser zijn opslag wiste.</p>
-            <form
-              className="inline wrap"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void act(() => sync.join(code));
-              }}
-            >
-              <input
-                className="code-input"
-                value={code}
-                onChange={(e) => setCode(formatCode(e.target.value).slice(0, 23))}
-                placeholder="XXXXX-XXXXX-XXXXX-XXXXX"
-                aria-label="Synchronisatiecode"
-                autoCapitalize="characters"
-                autoCorrect="off"
-                spellCheck={false}
-              />
-              <button type="submit" className="secondary" disabled={busy || !validCode(code)}>
-                Koppelen
-              </button>
-            </form>
-            {code && !validCode(code) && cleanCode(code).length >= 20 && <p className="warn-text small">Die code klopt niet: het zijn 20 letters en cijfers.</p>}
-          </>
-        )}
-
-        {on && (
-          <>
-            <p className={sync.status === 'error' || sync.status === 'unavailable' ? 'warn-text' : ''}>
-              <strong>{syncLine(sync)}</strong>
-              {sync.error ? ` ${sync.error}` : ''}
-            </p>
-
-            {sync.status === 'unavailable' && (
-              <div className="card warn">
-                <strong>De cloudopslag is nog niet gekoppeld.</strong>
-                <p>Dat moet één keer gebeuren in Vercel, bij het project van Later. Het is gratis en vraagt geen extra account:</p>
-                <ol className="steps plain">
-                  <li>Open vercel.com en kies het project van Later.</li>
-                  <li>
-                    Ga naar <strong>Storage</strong> en kies <strong>Create Database</strong>, dan <strong>Blob</strong>.
-                  </li>
-                  <li>
-                    Kies bij toegang <strong>Private</strong> en bevestig. Vercel koppelt de opslag vanzelf aan het project.
-                  </li>
-                  <li>
-                    Ga naar <strong>Deployments</strong> en kies bij de laatste versie <strong>Redeploy</strong>.
-                  </li>
-                </ol>
-                <p className="muted small">Tot dan blijft alles gewoon in deze browser werken. Je code hieronder blijft geldig.</p>
-              </div>
-            )}
-
-            <h3>Je synchronisatiecode</h3>
-            <div className="inline wrap">
-              <code className="code-show">{sync.code}</code>
-              <button className="secondary" onClick={() => void copy()}>
-                {copied ? 'Gekopieerd' : 'Kopieer'}
-              </button>
-            </div>
-            <p className="muted small">
-              <strong>Bewaar deze code</strong> in je wachtwoordbeheerder of in een notitie. Je hebt ze nodig om een ander toestel te koppelen, en om je gegevens terug te halen als deze browser zijn
-              opslag wist. Wie de code heeft, kan je gegevens lezen. Zonder de code kan niemand de kopie nog openen.
-            </p>
-
-            <div className="card-actions">
-              <button disabled={busy || sync.status === 'busy'} onClick={() => void act(sync.syncNow)}>
-                Nu synchroniseren
-              </button>
-              {sync.hasSafety && (
-                <button className="secondary" onClick={sync.downloadSafety}>
-                  Reservekopie downloaden
-                </button>
-              )}
-              <button
-                className="link"
-                onClick={() => {
-                  if (confirm('Synchronisatie uitzetten op dit toestel? Je gegevens blijven hier en in de cloud staan. Noteer eerst je code als je ze later nog wil gebruiken.')) sync.disable();
-                }}
-              >
-                Uitzetten op dit toestel
-              </button>
-            </div>
-            {sync.hasSafety && <p className="muted small">De reservekopie is de versie die je bij een conflict niet koos. Je kan ze laden met “Back-up laden” onderaan.</p>}
-          </>
-        )}
-
-        {msg && (
-          <p className="warn-text" role="alert">
-            {msg}
-          </p>
-        )}
-
-        {!isStandalone() && (
-          <p className="muted small note">
-            Tip voor iPhone en iPad: zet Later op je beginscherm (deelknop, dan “Zet op beginscherm”). Safari kan de opslag wissen van websites die je een week niet opende; voor apps op je beginscherm
-            geldt dat niet.
-          </p>
-        )}
-      </div>
     </div>
   );
 }

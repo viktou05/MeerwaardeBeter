@@ -175,26 +175,40 @@ interface Remote {
   at?: string;
   body?: string;
 }
-class NotConfigured extends Error {}
-class Conflict extends Error {}
+export class NotConfigured extends Error {}
+export class Conflict extends Error {}
+// Etags vergelijken zonder aanhalingstekens of W/-voorvoegsel.
+const bare = (e?: string) => String(e || '').replace(/^W\//, '').replace(/"/g, '');
 
-async function apiGet(id: string): Promise<Remote> {
+export async function apiGet(id: string): Promise<Remote> {
   const r = await fetch(`/api/sync?id=${id}`, { cache: 'no-store' });
   const b = await r.json().catch(() => ({}));
   if (r.status === 501 || b?.error === 'not_configured') throw new NotConfigured();
   if (!r.ok || !b.ok) throw new Error(b?.error || `HTTP ${r.status}`);
   return b;
 }
-async function apiPut(id: string, body: string, at: string, ifMatch: string | null): Promise<string> {
-  const r = await fetch('/api/sync', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, body, at, ifMatch }) });
+export async function apiPut(id: string, body: string, at: string, ifMatch: string | null): Promise<string> {
+  const payload = JSON.stringify({ id, body, at, ifMatch });
+  // keepalive laat een verzoek aflopen terwijl het tabblad sluit; browsers staan dat enkel toe voor kleine verzoeken.
+  const r = await fetch('/api/sync', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: payload.length < 60_000 });
   const b = await r.json().catch(() => ({}));
   if (r.status === 501 || b?.error === 'not_configured') throw new NotConfigured();
   if (r.status === 409) throw new Conflict();
-  if (!r.ok || !b.ok) throw new Error(b?.error === 'full' ? 'De cloudopslag aanvaardt geen nieuwe codes meer.' : b?.error || `HTTP ${r.status}`);
+  if (!r.ok || !b.ok) throw new Error(b?.error === 'full' ? 'De cloudopslag zit vol: er kunnen geen nieuwe accounts bij.' : b?.error || `HTTP ${r.status}`);
   return b.etag;
 }
 
-const DEBOUNCE_MS = 6000;
+export async function apiDelete(id: string): Promise<void> {
+  const r = await fetch(`/api/sync?id=${id}`, { method: 'DELETE' });
+  const b = await r.json().catch(() => ({}));
+  if (r.status === 501 || b?.error === 'not_configured') throw new NotConfigured();
+  if (!r.ok || !b.ok) throw new Error(b?.error || `HTTP ${r.status}`);
+}
+
+// Elke bewaarbeurt telt mee voor de gratis limiet van de opslag: daarom even wachten na een wijziging,
+// en bij terugkeren naar de app niet vaker dan om de twee minuten gaan kijken.
+const DEBOUNCE_MS = 15_000;
+const RECHECK_MS = 120_000;
 
 export function useSync(plan: Plan, data: AppData, apply: (p: Plan, d: AppData) => void): SyncCtl {
   const [stored, setStoredState] = useState<Stored | null>(readStored);
@@ -266,7 +280,7 @@ export function useSync(plan: Plan, data: AppData, apply: (p: Plan, d: AppData) 
       setStatus('ok');
       return;
     }
-    if (remote.etag === cur.etag) {
+    if (cur.etag && bare(remote.etag) === bare(cur.etag)) {
       // De cloud is niet veranderd sinds onze laatste synchronisatie.
       if (localHash !== cur.hash) await push(cur.etag ?? null);
       setStatus('ok');
@@ -346,9 +360,14 @@ export function useSync(plan: Plan, data: AppData, apply: (p: Plan, d: AppData) 
 
   // Bij het openen, en telkens je naar de app terugkeert.
   useEffect(() => {
+    let last = Date.now();
     void run();
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void run();
+      if (document.visibilityState === 'visible') {
+        if (Date.now() - last < RECHECK_MS) return;
+        last = Date.now();
+        void run();
+      } else void run('change'); // het tabblad verdwijnt: wat nog niet bewaard is meteen doorsturen
     };
     const onOnline = () => void run();
     document.addEventListener('visibilitychange', onVisible);

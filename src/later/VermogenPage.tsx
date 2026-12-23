@@ -245,7 +245,7 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; assets: As
         <p className="muted">
           Stond hier al iets en is het weg?{' '}
           <button className="link" onClick={ctx.openSync}>
-            Gegevens terughalen met je synchronisatiecode
+            Inloggen of account maken
           </button>
         </p>
       </section>

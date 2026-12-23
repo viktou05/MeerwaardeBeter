@@ -608,3 +608,18 @@ details.more[open] > summary { margin-bottom: 8px; }
   .mix-list td { overflow-wrap: break-word; hyphens: auto; }
   .mix-list td.r { white-space: nowrap; }
 }
+
+/* ---- Account ---- */
+.account-btn { order: 3; align-self: center; margin-bottom: 10px; display: inline-flex; align-items: center; gap: 6px; background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-weight: 600; font-size: 0.85rem; white-space: nowrap; }
+.account-btn:hover { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+@media (max-width: 720px) { .account-btn { position: absolute; top: 10px; right: 14px; margin: 0; } .app { position: relative; } }
+.modal.account .seg { margin: 4px 0 14px; }
+.modal.account form.stack { gap: 14px; }
+.modal.account .field input { width: 100%; max-width: 380px; padding: 10px 12px; font-size: 1rem; }
+.modal.account .field input.code-input { max-width: 26ch; }
+.modal.account .panel { margin: 16px 0 0; background: var(--bg); padding: 16px; }
+.modal.account .panel h3 { margin-top: 0; }
+.modal.account p.card { padding: 12px 14px; margin: 0 0 14px; }
+.modal.account .note { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 12px; }
+@media (min-width: 721px) and (max-width: 1420px) { .account-btn span { display: none; } .account-btn { padding: 8px; } }
+.modal.account a { color: var(--accent); font-weight: 600; }

@@ -47,7 +47,15 @@ describe('synchronisatie-eindpunt', () => {
     const h = makeSyncHandler(memoryStore());
     expect((await call(h, { method: 'GET', query: { id: '../etc' } })).status).toBe(400);
     expect((await call(h, { method: 'PUT', body: { id: ID, body: 'x'.repeat(2_000_001), ifMatch: null } })).status).toBe(413);
-    for (let i = 0; i < 10; i++) expect((await call(h, { method: 'PUT', body: { id: String(i).repeat(64), body: 'v', ifMatch: null } })).status).toBe(200);
-    expect((await call(h, { method: 'PUT', body: { id: ID, body: 'v', ifMatch: null } })).status).toBe(507);
+    const full = makeSyncHandler({ ...memoryStore(), count: async () => 900 });
+    expect((await call(full, { method: 'PUT', body: { id: ID, body: 'v', ifMatch: null } })).status).toBe(507);
+  });
+  it('verwijdert een bestand, en dat mag ook als het er niet meer is', async () => {
+    const h = makeSyncHandler(memoryStore());
+    await call(h, { method: 'PUT', body: { id: ID, body: 'v1', ifMatch: null } });
+    expect((await call(h, { method: 'DELETE', query: { id: ID } })).body).toMatchObject({ ok: true });
+    expect((await call(h, { method: 'GET', query: { id: ID } })).body).toMatchObject({ found: false });
+    expect((await call(h, { method: 'DELETE', query: { id: ID } })).status).toBe(200);
+    expect((await call(h, { method: 'DELETE', query: { id: 'x' } })).status).toBe(400);
   });
 });
