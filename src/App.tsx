@@ -7,6 +7,7 @@ import { demoPlan, emptyPlan, type Plan } from './plan/types';
 import { useSync, isEmpty } from './sync';
 import { KeepBanners, syncLine, readBackup, writeBackup } from './later/Keep';
 import { AccountDialog } from './later/AccountDialog';
+import { thinSnapshots } from './later/History';
 import { readAccount, writeAccount, type Account } from './account';
 import Meerwaarde from './Meerwaarde';
 import Icon from './components/Icon';
@@ -128,6 +129,18 @@ export default function App() {
   const ey = engine.years.find((x) => x.year === yNow) ?? engine.years[engine.years.length - 1];
   const exemption = { year: yNow, remaining: ey?.exemptionRemaining ?? 0, available: ey?.exemptionAvailable ?? 0 };
   const wealth = useMemo(() => wealthOf(plan, data, holdings), [plan, data, holdings]);
+  // Elke dag dat de app opengaat en er iets in staat, noteert Later één keer je stand: zo groeit de grafiek op de
+  // voorpagina vanzelf. Met een account wacht dat tot de synchronisatie klaar is, zodat twee toestellen op dezelfde
+  // dag niet elk een eigen stand toevoegen (wat een conflict zou geven).
+  const syncSettled = sync.status === 'off' || sync.status === 'ok';
+  useEffect(() => {
+    if (!syncSettled || !hasData) return;
+    if (wealth.financial === 0 && wealth.property === 0 && wealth.debt === 0) return;
+    if (plan.snapshots.some((x) => x.date === today)) return;
+    setPlanRaw((p) =>
+      p.snapshots.some((x) => x.date === today) ? p : { ...p, snapshots: thinSnapshots([...p.snapshots, { date: today, liquid: wealth.financial, property: wealth.property, debt: wealth.debt }], today) },
+    );
+  }, [syncSettled, hasData, today, wealth.financial, wealth.property, wealth.debt, plan.snapshots, setPlanRaw]);
   const setAssetType = (assetId: string, type: AssetType) => setData((d) => ({ ...d, assets: d.assets.map((a) => (a.id === assetId ? { ...a, type } : a)) }));
   const loadDemo = () => {
     setPlanRaw(demoPlan());

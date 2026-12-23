@@ -8,6 +8,9 @@ import { BE_MIX, groupFor, PEER_SOURCE, peerHeadline, placeAt, SINCE_2021, START
 import { exposureOf, FUNDS, guessProfile, SECTOR_LABEL, type Exposure, type Sector } from '../plan/sectors';
 import { W_CLASSES, type Wealth, type WClass, type WItem } from '../plan/wealth';
 import { RollingNumber } from '../components/Motion';
+import Icon from '../components/Icon';
+import WealthChart from './Chart';
+import HistoryChart, { historyPoints } from './History';
 
 const ASSET_TYPES: AssetType[] = ['ETF', 'Fonds', 'Aandeel', 'Obligatie', 'Crypto', 'Andere'];
 const label = (k: WClass) => W_CLASSES.find((c) => c.key === k)!.label;
@@ -268,11 +271,13 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; assets: As
   const financialParts = allParts.filter((p) => p.key !== 'vastgoed');
   const mine = (k: WClass) => pct(financialParts.find((p) => p.key === k)?.v ?? 0, w.financial);
   const classItems = (k: WClass) => w.byClass.find((b) => b.key === k)?.items ?? [];
-  const equity = [...classItems('etf'), ...classItems('aandelen')];
 
-  const prev = [...plan.snapshots].reverse().find((s) => s.date < today);
-  const prevNet = prev ? prev.liquid + prev.property - prev.debt : undefined;
-  const savedToday = plan.snapshots.some((s) => s.date === today);
+  // Later noteert vanzelf elke dag dat je de app opent je stand (zie App.tsx). Daaruit komt de groei sinds je begon.
+  const history = historyPoints(plan.snapshots, today, w.net, w.financial);
+  const start = history.length > 1 ? history[0] : undefined;
+  const hasProperty = plan.properties.length > 0 || plan.loans.length > 0;
+  const p = ctx.projection;
+  const short = p ? p.gap < -0.5 : false;
   const stale = w.priceDate && (new Date(today).getTime() - new Date(w.priceDate).getTime()) / 864e5 > 7;
 
   const age = plan.birthYear ? Number(today.slice(0, 4)) - plan.birthYear : undefined;
@@ -293,8 +298,6 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; assets: As
         <Bars rows={classItems(active).map((i) => ({ label: i.where ? `${i.name} · ${i.where}` : i.name, value: i.value }))} total={activeValue} />
       </>
     );
-  } else if (equity.length > 0) {
-    detail = <ExposureView x={exposureOf(equity, profileOf)} title="Je ETF’s en aandelen samen" />;
   } else {
     detail = <p className="muted">Ga over een stuk van de taart, of tik erop, voor wat erin zit.</p>;
   }
@@ -313,76 +316,112 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; assets: As
             {w.debt > 0 && <> · leningen − {fmtEUR0(w.debt)}</>}
           </p>
         )}
-        <p className="lead">
-          {prev && prevNet !== undefined ? (
-            <>
-              <span className={w.net - prevNet >= 0 ? 'pos' : 'neg'}>
-                <strong>
-                  {w.net - prevNet >= 0 ? '+' : '−'} {fmtEUR0(Math.abs(w.net - prevNet))}
-                </strong>
-              </span>{' '}
-              sinds je stand van {fmtDate(prev.date)}.{' '}
-            </>
-          ) : null}
-          {savedToday ? (
-            <span className="muted">Stand van vandaag vastgelegd.</span>
-          ) : (
-            <button
-              className="link"
-              onClick={() =>
-                setPlan((d) => ({
-                  ...d,
-                  snapshots: [...d.snapshots.filter((x) => x.date !== today), { date: today, liquid: w.financial, property: w.property, debt: w.debt }].sort((a, b) => a.date.localeCompare(b.date)),
-                }))
-              }
-            >
-              Stand van vandaag vastleggen
-            </button>
-          )}
-        </p>
-        {prices && (prices.status.at || prices.status.state !== 'idle') ? (
-          <p className="muted small">
-            {priceStatusText(prices.status)}
-            {prices.status.state !== 'busy' && (
-              <>
-                {' · '}
-                <button className="link" onClick={prices.run}>
-                  nu bijwerken
-                </button>
-              </>
-            )}
-            {prices.status.missing && prices.status.missing.length > 0 && prices.status.state !== 'busy' && (
-              <>
-                <br />
-                Geen koers gevonden voor {prices.status.missing.map((m) => m.name).join(', ')}.{' '}
-                <button className="link" onClick={() => go('meerwaarde')}>
-                  Vul ticker of ISIN aan bij Koersen
-                </button>
-              </>
-            )}
-            {w.unpriced > 0 && (
-              <>
-                <br />
-                {w.unpriced === 1 ? 'Eén positie heeft' : `${w.unpriced} posities hebben`} geen koers: daar staat de aankoopwaarde.
-              </>
-            )}
+        {start && (
+          <p className="lead">
+            <span className={w.net - start.net >= 0 ? 'pos' : 'neg'}>
+              <strong>
+                {w.net - start.net >= 0 ? '+' : '−'} {fmtEUR0(Math.abs(w.net - start.net))}
+              </strong>
+            </span>{' '}
+            sinds je met Later begon op {fmtDate(start.date)}.
           </p>
+        )}
+        {(() => {
+          const st = prices?.status;
+          const live = !!st && (!!st.at || st.state !== 'idle');
+          const missing = live && st.state !== 'busy' ? (st.missing ?? []) : [];
+          const count = Math.max(missing.length, w.unpriced);
+          return (
+            <>
+              {(live || stale) && (
+                <p className="status-row">
+                  <span>{live ? priceStatusText(st) : `Koersen van ${fmtDate(w.priceDate)}`}</span>
+                  {live && st.state !== 'busy' && (
+                    <button className="link" onClick={prices?.run}>
+                      Nu bijwerken
+                    </button>
+                  )}
+                  {!live && (
+                    <button className="link" onClick={() => go('meerwaarde')}>
+                      Koersen bijwerken
+                    </button>
+                  )}
+                </p>
+              )}
+              {count > 0 && (
+                <div className="card warn notice">
+                  <strong>{count === 1 ? 'Voor één positie is er geen koers' : `Voor ${count} posities is er geen koers`}</strong>
+                  <p>
+                    {missing.length > 0 && <>{missing.map((m) => m.name).join(', ')}. </>}
+                    {w.unpriced > 0 ? 'Waar een koers ontbreekt, rekent Later met je aankoopwaarde: je vermogen kan dus wat hoger of lager zijn.' : 'Vul een ticker of ISIN aan, dan haalt Later de koers zelf op.'}
+                  </p>
+                  <button className="secondary" onClick={() => go('meerwaarde')}>
+                    Ticker of ISIN aanvullen
+                  </button>
+                </div>
+              )}
+            </>
+          );
+        })()}
+      </section>
+
+      <section>
+        <h2 className="section-title">Hoe het gegroeid is</h2>
+        {history.length > 1 ? (
+          <HistoryChart points={history} today={today} />
         ) : (
-          (stale || w.unpriced > 0) && (
-            <p className="muted small">
-              {stale && <>Koersen van {fmtDate(w.priceDate)}. </>}
-              {w.unpriced > 0 && <>{w.unpriced === 1 ? 'Eén positie heeft' : `${w.unpriced} posities hebben`} geen koers: daar staat de aankoopwaarde. </>}
-              <button className="link" onClick={() => go('meerwaarde')}>
-                Koersen bijwerken
-              </button>
-            </p>
-          )
+          <p className="muted">
+            Hier komt de lijn van je vermogen. Later noteert vanaf vandaag elke dag dat je de app opent je stand, zodat je over enkele weken ziet hoe het groeit. Je hoeft er niets voor te doen.
+          </p>
         )}
       </section>
 
       <section>
+        <h2 className="section-title">Waar het naartoe gaat</h2>
+        {p ? (
+          <>
+            <WealthChart p={p} showTotal={hasProperty} events={plan.events} sim={ctx.sim} />
+            <p className="lead">
+              Op je {p.retireAge}e staat er {fmtEUR0(p.capitalAtRetirement)} klaar. Daarmee heb je {fmtEUR0(Math.max(0, p.income.total))} per maand,{' '}
+              <span className={short ? 'neg' : 'pos'}>
+                <strong>{short ? `${fmtEUR0(-p.gap)} minder` : `${fmtEUR0(p.gap)} meer`}</strong>
+              </span>{' '}
+              dan de {fmtEUR0(plan.wantMonthly)} die je wil.
+            </p>
+          </>
+        ) : (
+          <p className="muted">Vul je geboortejaar en pensioenleeftijd in, dan tekent Later hier hoe je vermogen verder groeit tot na je pensioen.</p>
+        )}
+        <div className="next-links">
+          <button onClick={() => go('tijdlijn')}>
+            <span>
+              <strong>Pensioen</strong>
+              <span className="muted">{p ? `${fmtEUR0(Math.max(0, p.income.total))} per maand vanaf je ${p.retireAge}e` : 'Nog in te vullen'}</span>
+            </span>
+            <Icon name="chevron" />
+          </button>
+          <button onClick={() => go('meerwaarde')}>
+            <span>
+              <strong>Meerwaardebelasting</strong>
+              <span className="muted">
+                {fmtEUR0(ctx.exemption.remaining)} vrijstelling over in {ctx.exemption.year}
+              </span>
+            </span>
+            <Icon name="chevron" />
+          </button>
+          <button onClick={() => go('bezit')}>
+            <span>
+              <strong>Bezit &amp; schulden</strong>
+              <span className="muted">Spaargeld, pensioenpotjes, vastgoed en leningen aanpassen</span>
+            </span>
+            <Icon name="chevron" />
+          </button>
+        </div>
+      </section>
+
+      <section>
         <h2 className="section-title">Hoe het verdeeld is</h2>
-        <div className="donut-wrap">
+        <div className={`donut-wrap ${active ? '' : 'solo'}`}>
           <div>
             <Donut
               parts={allParts}
@@ -412,11 +451,19 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; assets: As
               ))}
             </div>
           </div>
-          <div className="detail" aria-live="polite" ref={detailRef} style={active && detailH ? { minHeight: detailH } : undefined}>
-            {detail}
-          </div>
+          {active && (
+            <div className="detail" aria-live="polite" ref={detailRef} style={detailH ? { minHeight: detailH } : undefined}>
+              {detail}
+            </div>
+          )}
         </div>
 
+      </section>
+
+      <details className="more front-more">
+        <summary>Alle posities, en hoe je het doet tegenover leeftijdsgenoten</summary>
+      <section>
+        <h2 className="section-title">Alles wat je bezit</h2>
         <div className="table-wrap mix-table">
           <table className="mix-list">
             <thead>
@@ -565,6 +612,7 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; assets: As
         alle Belgische gezinnen. Bedragen van 2021, met {Math.round((SINCE_2021 - 1) * 100)}% verhoogd voor de prijsstijging sinds toen. Het gaat om gezinnen, niet om personen. Sectoren: bij benadering,
         volgens de gepubliceerde verdeling van het fonds of de index ({FUNDS.map((f) => f.source).join('; ')}).
       </p>
+      </details>
     </div>
   );
 }
