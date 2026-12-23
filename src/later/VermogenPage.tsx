@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { priceStatusText, type PriceCtl } from '../prices';
 import type { PlanCtx } from '../App';
-import { NumInput } from '../components/ui';
+import { DismissButton, NumInput, useDismiss } from '../components/ui';
 import type { Asset, AssetType } from '../engine/types';
 import { fmtDate, fmtEUR0 } from '../format';
 import { BE_MIX, groupFor, PEER_SOURCE, peerHeadline, placeAt, SINCE_2021, START_AGE, START_VALUE, type PeerResult } from '../plan/peers';
@@ -214,6 +214,25 @@ function ProfileSelect({ asset, value, onChange }: { asset: Asset; value: string
 
 /* ---------- Pagina ---------- */
 
+/** Melding onder het grote getal als er posities zonder koers zijn. Wegklikken kan; ze komt terug als de lijst verandert. */
+function PriceNotice({ names, go }: { names: string[]; go: PlanCtx['go'] }) {
+  const [gone, dismiss] = useDismiss('geen-koers', names.join('|'));
+  if (names.length === 0 || gone) return null;
+  return (
+    <div className="card warn notice" role="status">
+      <DismissButton onClick={dismiss} />
+      <strong>{names.length === 1 ? 'Voor één positie is er geen koers' : `Voor ${names.length} posities is er geen koers`}</strong>
+      <p>
+        {names.join(', ')}. Later rekent daar met de laatst gekende waarde of je aankoopwaarde. Vul een ticker of ISIN aan, of zet de huidige waarde er zelf in: dat laatste is de weg voor een hele
+        portefeuille die je als één positie bijhoudt.
+      </p>
+      <button className="secondary" onClick={() => go('meerwaarde')}>
+        Naar Koersen
+      </button>
+    </div>
+  );
+}
+
 export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; assets: Asset[]; setAssetType: (assetId: string, t: AssetType) => void; prices?: PriceCtl }) {
   const { plan, setPlan, go, today, wealth: w, setAssetType, prices } = ctx;
   const [year, setYear] = useState<number | undefined>();
@@ -276,9 +295,15 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; assets: As
   const history = historyPoints(plan.snapshots, today, w.net, w.financial);
   const start = history.length > 1 ? history[0] : undefined;
   const hasProperty = plan.properties.length > 0 || plan.loans.length > 0;
+  // Posities waarvoor geen koers bekend is: wat de koersbronnen niet vonden, en wat geen ticker of ISIN heeft.
+  const noPriceNames = [
+    ...new Set([
+      ...(prices?.status.state !== 'busy' ? (prices?.status.missing ?? []).map((m) => m.name) : []),
+      ...W_CLASSES.flatMap((c) => classItems(c.key)).filter((it) => it.noPrice).map((it) => it.name),
+    ]),
+  ].sort((x, y) => x.localeCompare(y));
   const p = ctx.projection;
   const short = p ? p.gap < -0.5 : false;
-  const stale = w.priceDate && (new Date(today).getTime() - new Date(w.priceDate).getTime()) / 864e5 > 7;
 
   const age = plan.birthYear ? Number(today.slice(0, 4)) - plan.birthYear : undefined;
   const g = age !== undefined ? groupFor(age) : undefined;
@@ -326,43 +351,7 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; assets: As
             sinds je met Later begon op {fmtDate(start.date)}.
           </p>
         )}
-        {(() => {
-          const st = prices?.status;
-          const live = !!st && (!!st.at || st.state !== 'idle');
-          const missing = live && st.state !== 'busy' ? (st.missing ?? []) : [];
-          const count = Math.max(missing.length, w.unpriced);
-          return (
-            <>
-              {(live || stale) && (
-                <p className="status-row">
-                  <span>{live ? priceStatusText(st) : `Koersen van ${fmtDate(w.priceDate)}`}</span>
-                  {live && st.state !== 'busy' && (
-                    <button className="link" onClick={prices?.run}>
-                      Nu bijwerken
-                    </button>
-                  )}
-                  {!live && (
-                    <button className="link" onClick={() => go('meerwaarde')}>
-                      Koersen bijwerken
-                    </button>
-                  )}
-                </p>
-              )}
-              {count > 0 && (
-                <div className="card warn notice">
-                  <strong>{count === 1 ? 'Voor één positie is er geen koers' : `Voor ${count} posities is er geen koers`}</strong>
-                  <p>
-                    {missing.length > 0 && <>{missing.map((m) => m.name).join(', ')}. </>}
-                    {w.unpriced > 0 ? 'Waar een koers ontbreekt, rekent Later met je aankoopwaarde: je vermogen kan dus wat hoger of lager zijn.' : 'Vul een ticker of ISIN aan, dan haalt Later de koers zelf op.'}
-                  </p>
-                  <button className="secondary" onClick={() => go('meerwaarde')}>
-                    Ticker of ISIN aanvullen
-                  </button>
-                </div>
-              )}
-            </>
-          );
-        })()}
+        <PriceNotice names={noPriceNames} go={go} />
       </section>
 
       <section>

@@ -39,7 +39,9 @@ const write = (s: PriceStatus) => {
 /** Effecten die je nu bezit en die automatisch een koers mogen krijgen. */
 export function autoAssets(data: AppData, holdings: Holding[]): Asset[] {
   const held = new Set(holdings.filter((h) => h.quantity > 1e-12).map((h) => h.assetId));
-  return data.assets.filter((a) => held.has(a.id) && !a.priceManual && a.type !== 'Andere' && a.type !== 'Obligatie');
+  // Zonder ISIN, ticker of symbool valt er niets op te zoeken (bv. een hele portefeuille bij Curvo als één positie):
+  // daar vul je zelf de waarde in.
+  return data.assets.filter((a) => held.has(a.id) && !a.priceManual && a.type !== 'Andere' && a.type !== 'Obligatie' && !!(a.isin || a.ticker || a.quoteSymbol));
 }
 
 export function usePriceRefresh(data: AppData, setData: (fn: (d: AppData) => AppData) => void, holdings: Holding[], today: string): PriceCtl {

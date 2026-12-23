@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { readNum, fmtNum } from '../format';
 import type { Asset } from '../engine/types';
+import Icon from './Icon';
 
 const pretty = new Intl.NumberFormat('nl-BE', { maximumFractionDigits: 8 });
 
@@ -146,5 +147,38 @@ export function TableWrap({ children, className = '' }: { children: ReactNode; c
     <div className={`table-wrap ${className}`} ref={ref}>
       {children}
     </div>
+  );
+}
+
+const DISMISSED = 'later.dismissed.v1';
+const readDismissed = (): Record<string, string> => {
+  try {
+    return JSON.parse(localStorage.getItem(DISMISSED) || '{}') || {};
+  } catch {
+    return {};
+  }
+};
+/**
+ * Voor meldingen die je kan wegklikken. Een weggeklikte melding blijft weg tot haar inhoud verandert
+ * (signature): komt er bijvoorbeeld een nieuwe positie zonder koers bij, dan verschijnt ze opnieuw.
+ */
+export function useDismiss(id: string, signature: string): [boolean, () => void] {
+  const [gone, setGone] = useState(() => readDismissed()[id] === signature);
+  useEffect(() => setGone(readDismissed()[id] === signature), [id, signature]);
+  const dismiss = () => {
+    try {
+      localStorage.setItem(DISMISSED, JSON.stringify({ ...readDismissed(), [id]: signature }));
+    } catch {
+      /* geen opslag: dan blijft ze weg tot je de pagina herlaadt */
+    }
+    setGone(true);
+  };
+  return [gone, dismiss];
+}
+export function DismissButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="icon dismiss" aria-label="Melding sluiten" title="Sluiten" onClick={onClick}>
+      <Icon name="x" size={16} />
+    </button>
   );
 }

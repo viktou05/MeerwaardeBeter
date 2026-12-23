@@ -139,9 +139,52 @@ async function toEUR(price, currency) {
   }
   cur = cur.toUpperCase();
   if (cur === 'EUR') return p;
+  // Eerst de referentiekoers van de ECB (betrouwbaar bereikbaar); lukt dat niet, dan Yahoo.
+  try {
+    const rate = (await ecbRates()).get(cur);
+    if (rate > 0) return p / rate;
+  } catch {
+    /* dan via Yahoo */
+  }
   const perEur = await cached(fxCache, cur, () => chart(`EUR${cur}=X`).then((c) => c.price)); // zoveel vreemde munt voor 1 euro
   return p / perEur;
 }
+
+/** Referentiekoersen van de Europese Centrale Bank: zoveel vreemde munt voor 1 euro. */
+function ecbRates() {
+  return cached(fxCache, 'ecb', async () => {
+    const r = await fetch('https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml', { headers: UA, signal: AbortSignal.timeout(6000) });
+    if (!r.ok) throw new Error(`ECB ${r.status}`);
+    const rates = new Map([...(await r.text()).matchAll(/currency=['"]([A-Z]{3})['"]\s+rate=['"]([0-9.]+)['"]/g)].map((m) => [m[1], Number(m[2])]));
+    if (!rates.size) throw new Error('geen wisselkoersen');
+    return rates;
+  });
+}
+
+// Yahoo weigert geregeld verzoeken van servers. Voor Amerikaanse aandelen met een ticker zijn er daarom twee
+// bronnen zonder sleutel bij: de beurs Nasdaq (laatste koers, ook voor NYSE-aandelen) en Stooq (slotkoers).
+async function nasdaq(ticker) {
+  const r = await fetch(`https://api.nasdaq.com/api/quote/${encodeURIComponent(ticker)}/info?assetclass=stocks`, {
+    headers: { ...UA, Accept: 'application/json, text/plain, */*', 'Accept-Language': 'en-US,en;q=0.9' },
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!r.ok) throw new Error(`Nasdaq ${r.status}`);
+  const d = (await r.json())?.data;
+  const usd = Number(String(d?.primaryData?.lastSalePrice ?? '').replace(/[^0-9.]/g, ''));
+  if (!(usd > 0)) throw new Error('niet bij Nasdaq');
+  return { price: await toEUR(usd, 'USD'), symbol: ticker, currency: 'USD', exchange: d.exchange || 'VS', name: d.companyName, found: 'ticker', source: 'Nasdaq', time: new Date().toISOString() };
+}
+async function stooqUS(ticker) {
+  const r = await fetch(`https://stooq.com/q/l/?s=${encodeURIComponent(ticker.toLowerCase().replace('.', '-'))}.us&f=sd2t2ohlcv&h&e=csv`, { headers: UA, signal: AbortSignal.timeout(6000) });
+  if (!r.ok) throw new Error(`Stooq ${r.status}`);
+  const [head, row] = (await r.text()).trim().split(/\r?\n/).map((l) => l.split(','));
+  const usd = Number(row?.[head.indexOf('Close')]);
+  if (!(usd > 0)) throw new Error('niet bij Stooq');
+  const date = row[head.indexOf('Date')];
+  return { price: await toEUR(usd, 'USD'), symbol: `${ticker}.US`, currency: 'USD', exchange: 'VS (slotkoers)', found: 'ticker', source: 'Stooq', time: /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T21:00:00.000Z` : new Date().toISOString() };
+}
+/** Een gewone Amerikaanse ticker (XOM, IONQ, BRK.B), bij een aandeel zonder ISIN of met een Amerikaanse ISIN. */
+const usTicker = (it, isin) => !!it.ticker && /^[A-Z]{1,5}([.-][A-Z])?$/.test(it.ticker) && (!isin || /^US/.test(isin)) && it.type !== 'Fonds' && it.type !== 'Obligatie';
 
 const bitvavoCache = new Map();
 async function cryptoPrices() {
@@ -191,8 +234,17 @@ async function quoteOne(it) {
     return { price, symbol: res.symbol, currency: c.currency, exchange: c.exchange, name: c.name || res.name, found: res.how, source: 'Yahoo Finance', time: c.time };
   } catch (e) {
     errors.push(/429/.test(e.message) ? 'Yahoo blokkeert even' : e.message);
-    return { error: isin ? errors.join(', ') : 'geen ISIN: vul de ISIN in (of een Yahoo-symbool zoals IWDA.AS)' };
   }
+  if (usTicker(it, isin)) {
+    for (const source of [nasdaq, stooqUS]) {
+      try {
+        return await source(it.ticker);
+      } catch (e) {
+        errors.push(e.message);
+      }
+    }
+  }
+  return { error: isin || it.ticker ? errors.join(', ') : 'geen ISIN: vul de ISIN in (of een Yahoo-symbool zoals IWDA.AS)' };
 }
 
 async function pool(items, n, fn) {

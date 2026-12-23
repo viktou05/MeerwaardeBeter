@@ -1,5 +1,5 @@
 import type { Ctx } from '../Meerwaarde';
-import { Card, Stat, TableWrap } from './ui';
+import { Card, DismissButton, Stat, TableWrap, useDismiss } from './ui';
 import { fmtEUR, fmtEUR0, fmtNum, fmtDate, signClass } from '../format';
 import { runEngine } from '../engine/tax';
 
@@ -13,6 +13,8 @@ export default function Overview({ data, engine, holdings, today, go, update }: 
     (a) => holdings.some((h) => h.assetId === a.id) && a.priceDate && daysBetween(a.priceDate, today) > 31,
   );
   const errors = engine.warnings.filter((w) => w.level === 'fout');
+  // De aandachtspunten kan je wegklikken; ze komen terug zodra er iets aan verandert.
+  const [noteGone, dismissNote] = useDismiss('aandachtspunten', [errors.map((w) => w.message).join('|'), missingPrices.map((h) => h.assetId).join('|'), stalePrices.map((a) => a.id).join('|')].join('#'));
   const assetName = (id: string) => data.assets.find((a) => a.id === id)?.name ?? '?';
   const accName = (id: string) => data.accounts.find((a) => a.id === id)?.name ?? '?';
 
@@ -77,8 +79,8 @@ export default function Overview({ data, engine, holdings, today, go, update }: 
         />
       </div>
 
-      {(errors.length > 0 || missingPrices.length > 0 || stalePrices.length > 0) && (
-        <Card title="Aandachtspunten" className="warn">
+      {(errors.length > 0 || missingPrices.length > 0 || stalePrices.length > 0) && !noteGone && (
+        <Card title="Aandachtspunten" className="warn" actions={<DismissButton onClick={dismissNote} />}>
           <ul className="list">
             {errors.slice(0, 6).map((w, i) => (
               <li key={i}>{w.message}</li>

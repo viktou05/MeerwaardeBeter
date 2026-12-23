@@ -678,3 +678,9 @@ h3, .detail-sub { font-size: 0.95rem; font-weight: 700; text-transform: none; le
   .donut-wrap.solo .donut-legend { flex: 1; max-width: 460px; margin: 0; }
 }
 .vermogen .chart + .lead, .vermogen .chart ~ .lead { margin-top: 16px; }
+
+/* ---- Meldingen die je kan wegklikken ---- */
+button.icon.dismiss { background: transparent; border: 0; color: var(--muted); padding: 6px; border-radius: 8px; line-height: 0; }
+button.icon.dismiss:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.card.notice { position: relative; padding-right: 44px; }
+.card.notice > .dismiss { position: absolute; top: 8px; right: 8px; }
