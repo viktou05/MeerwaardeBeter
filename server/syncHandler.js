@@ -10,7 +10,23 @@
 //   DELETE /api/sync?id=<64 hex>   -> { ok }
 
 const ID_RE = /^[0-9a-f]{64}$/;
-const MAX_BODY = 2_000_000; // tekens base64; ruim boven wat een persoonlijk plan ooit wordt
+const MAX_BODY = 1_000_000; // tekens base64; ruim boven wat één gebruiker ooit bewaart
+// Rem op wie het eindpunt bestookt (bv. om wachtwoorden te raden): per adres zoveel verzoeken per minuut.
+// De teller leeft in het geheugen van één serverinstantie; dat is geen waterdichte grens, wel een drempel.
+const MAX_PER_MINUTE = 240;
+const hits = new Map();
+function tooMany(req) {
+  const ip = String(req.headers?.['x-real-ip'] || req.headers?.['x-forwarded-for'] || '').split(',')[0].trim();
+  if (!ip) return false;
+  const now = Date.now();
+  const h = hits.get(ip);
+  if (!h || now - h.t > 60_000) {
+    if (hits.size > 5000) hits.clear();
+    hits.set(ip, { t: now, n: 1 });
+    return false;
+  }
+  return ++h.n > MAX_PER_MINUTE;
+}
 const MAX_FILES = 900; // drie bestanden per account: ruimte voor 300 accounts
 // Etags vergelijken zonder aanhalingstekens of W/-voorvoegsel, zodat de schrijfwijze geen valse conflicten geeft.
 const bare = (e) => String(e || '').replace(/^W\//, '').replace(/"/g, '');
@@ -19,6 +35,7 @@ export function makeSyncHandler(store) {
   return async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     try {
+      if (tooMany(req)) return res.status(429).json({ ok: false, error: 'slow_down' });
       if (!store.configured()) return res.status(req.query?.ping ? 200 : 501).json({ ok: false, configured: false, error: 'not_configured' });
       if (req.method === 'GET') {
         if (req.query?.ping) return res.status(200).json({ ok: true, configured: true });

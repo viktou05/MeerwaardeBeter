@@ -216,6 +216,8 @@ export default function App() {
             Back-up laden
           </button>
           <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ''; }} />
+          <a className="link" href="/privacy.html">Privacy</a>
+          <a className="link" href="/voorwaarden.html">Voorwaarden</a>
           {msg && <span role="status">{msg}</span>}
         </div>
       </footer>

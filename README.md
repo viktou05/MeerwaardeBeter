@@ -18,14 +18,17 @@ Bij een eerste bezoek biedt de site een rondleiding van zes stappen aan (ook via
 
 Alles blijft in de browser (localStorage). Koersen worden automatisch opgehaald via `api/quotes.js` (Tradegate en justETF op ISIN, Bitvavo voor crypto, Yahoo als laatste poging; geen API-sleutel nodig), bij het openen hoogstens om de 3 uur; daarvoor gaan enkel ISIN’s en tickers naar de server. Back-up downloaden en laden kan onderaan elke pagina; een back-up van de oude Meerwaarde-site wordt ook herkend.
 
-## Gegevens bewaren
+## Account en gegevens bewaren
 
-Browsers kunnen lokale opslag wissen (Safari doet dat na 7 dagen zonder bezoek). Daarom:
+Zonder account staat alles alleen in de browser, en browsers kunnen die opslag wissen (Safari na 7 dagen zonder bezoek). Met een account (knop bovenaan) staat er een versleutelde kopie in de cloud en toont elk toestel hetzelfde.
 
-- **Synchronisatie** (knop onderaan elke pagina): de app maakt een code van 20 tekens, versleutelt alles in de browser (AES-GCM, sleutel afgeleid van de code) en bewaart het versleutelde bestand in Vercel Blob via `api/sync.js`. De server ziet nooit namen of bedragen. Met dezelfde code haal je alles terug op een ander toestel of na het wissen van de browser. Bewaar de code zelf (wachtwoordbeheerder): zonder code is het bestand onleesbaar.
-- **Eenmalig instellen in Vercel**: project → Storage → Create Database → Blob → Private → koppel aan het project → Redeploy. Gratis op het Hobby-plan en wordt niet gepauzeerd bij inactiviteit. Zolang dit niet gedaan is, toont de app de stappen en werkt alles lokaal verder.
-- **Back-up**: zonder synchronisatie vraagt de app maandelijks om een back-upbestand te downloaden (plan en portefeuille samen).
-- **Op het beginscherm**: via Deel → Zet op beginscherm krijgt de app eigen opslag die niet onder de 7-dagenregel van Safari valt.
+- **Inloggen** met e-mailadres en wachtwoord. Er is geen gebruikerslijst op de server: uit e-mail + wachtwoord leidt de browser een sleutel en een bestandsnaam af (PBKDF2, 600.000 rondes). In dat bestand staat, versleuteld, de **herstelcode** van 20 tekens waarmee de gegevens zelf versleuteld zijn (AES-GCM). De server ziet nooit een e-mailadres, wachtwoord of code, en er worden geen mails verstuurd.
+- **Wachtwoord vergeten**: met de herstelcode kies je een nieuw wachtwoord; het oude vervalt. Wachtwoord én code kwijt = de cloudkopie is niet meer te openen.
+- **Opslag**: Vercel Blob via `api/sync.js` (`server/syncHandler.js`), gratis op het Hobby-plan en zonder pauze bij inactiviteit. Eenmalig in Vercel: Storage → Create Database → Blob → Private → Redeploy. De gratis limiet is ongeveer 2.000 bewaarbeurten per maand voor alle gebruikers samen; daarom bewaart de app pas 15 seconden na de laatste wijziging.
+- **Sidequest** gebruikt hetzelfde eindpunt (via een rewrite in zijn `vercel.json`), met eigen bestandsnamen.
+- **Back-up**: zonder account vraagt de app maandelijks om een back-upbestand te downloaden.
+- **Beveiliging**: Content-Security-Policy en andere koppen in `vercel.json`, een rem op het aantal verzoeken per adres, grenzen op bestandsgrootte en aantal bestanden.
+- **Juridisch**: `public/privacy.html` en `public/voorwaarden.html`. Geen cookies, geen analytics.
 
 ## Rekenregels van de meerwaardebelasting (`src/engine/tax.ts`)
 
