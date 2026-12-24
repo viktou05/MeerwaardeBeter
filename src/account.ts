@@ -215,6 +215,29 @@ export async function checkPassword(account: Account, password: string, code?: s
   return id === account.pwId;
 }
 
+/**
+ * Ontbreken de accountbestanden in de cloud (het wachtwoordbestand of het bestand bij de herstelcode)?
+ * Dat kan na een verhuis van de opslag: de gegevens gaan vanaf dit toestel vanzelf opnieuw omhoog, maar het
+ * wachtwoordbestand kan enkel met het wachtwoord opnieuw gemaakt worden. Tot dan lukt inloggen elders niet.
+ */
+export async function accountFilesMissing(code: string): Promise<boolean> {
+  const idx = await readIndex(code);
+  if (!idx.file) return true;
+  return !(await apiGet(idx.file.pwId)).found;
+}
+
+/** Zet de accountbestanden terug vanaf een toestel dat nog ingelogd is. Het wachtwoord blijft hetzelfde, de herstelcode ook. */
+export async function restoreAccount(account: Account, password: string, code: string): Promise<Session> {
+  const mail = cleanEmail(account.email);
+  const idx = await readIndex(code);
+  // Wijst de cloud al naar een ander wachtwoord (elders gewijzigd), dan geldt dat; anders wat dit toestel onthield.
+  const expected = idx.file?.pwId ?? account.pwId;
+  if ((await derivePassword(mail, password)).id !== expected) throw new AccountError('wrong-password', 'Dat is niet het wachtwoord van dit account.');
+  const pwId = await writePw(mail, password, code);
+  if (!idx.file) await writeIndex(code, { v: 1, email: mail, pwId }, idx.etag);
+  return { email: mail, pwId, code: formatCode(code) };
+}
+
 /** Wachtwoord wijzigen terwijl je ingelogd bent. */
 export async function changePassword(account: Account, code: string, current: string, next: string): Promise<Session> {
   if (!(await checkPassword(account, current, code))) throw new AccountError('wrong-password', 'Je huidige wachtwoord klopt niet.');

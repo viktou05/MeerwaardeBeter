@@ -690,3 +690,6 @@ button.icon.dismiss:hover { color: var(--text); background: color-mix(in srgb, v
 .history-head p { margin: 0; font-variant-numeric: tabular-nums; }
 .history-head .muted { font-weight: 400; }
 .seg.range button { padding: 6px 11px; font-size: 0.88rem; }
+
+/* Accountherstel na een verhuis van de opslag */
+.modal.account form.repair { margin: 0 0 14px; }

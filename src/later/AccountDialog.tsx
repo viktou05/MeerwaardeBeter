@@ -1,7 +1,7 @@
 // Het venster Account: inloggen, account maken, wachtwoord vergeten, en alles wat je kan doen als je ingelogd bent.
 import { useState, type ReactNode } from 'react';
 import { cleanCode, formatCode, validCode, NotConfigured, type SyncCtl } from '../sync';
-import { AccountError, MIN_PASSWORD, changePassword, checkPassword, deleteAccount, logIn, passwordProblem, resetWithCode, signUp, validEmail, type Account } from '../account';
+import { AccountError, MIN_PASSWORD, changePassword, checkPassword, deleteAccount, logIn, passwordProblem, resetWithCode, restoreAccount, signUp, validEmail, type Account } from '../account';
 import { syncLine } from './Keep';
 
 type View = 'login' | 'signup' | 'forgot' | 'code';
@@ -57,6 +57,9 @@ export interface AccountDialogProps {
   wipeLocal: () => void;
   onClose: () => void;
   start?: View;
+  /** De accountbestanden ontbreken in de cloud: eerst het wachtwoord bevestigen om ze terug te zetten. */
+  broken?: boolean;
+  onRepaired?: () => void;
 }
 
 export function AccountDialog(props: AccountDialogProps) {
@@ -107,6 +110,14 @@ export function AccountDialog(props: AccountDialogProps) {
   const mismatch = pw2.length > 0 && pw !== pw2;
   const pwHint = `Minstens ${MIN_PASSWORD} tekens. Een zin van een paar woorden werkt goed.`;
 
+  const doRestore = () =>
+    act(async () => {
+      const s = await restoreAccount(account!, cur, sync.code!);
+      setAccount({ email: s.email, pwId: s.pwId });
+      clear();
+      props.onRepaired?.();
+      setNote('In orde: je kunt weer inloggen op andere toestellen, met hetzelfde wachtwoord en dezelfde herstelcode.');
+    });
   const doLogin = () =>
     act(async () => {
       const s = await logIn(email, pw);
@@ -355,6 +366,20 @@ export function AccountDialog(props: AccountDialogProps) {
               {sync.error ? ` ${sync.error}` : ''}
             </p>
             {sync.status === 'unavailable' && <p className="card warn">De cloudopslag van deze app is niet bereikbaar. Je gegevens blijven op dit toestel staan en worden bewaard zodra het weer kan.</p>}
+            {props.broken && sync.status === 'ok' && (
+              <form className="card warn stack repair" onSubmit={(e) => { e.preventDefault(); void doRestore(); }}>
+                <p>
+                  <strong>Bevestig je wachtwoord.</strong> De opslag van de app is verhuisd. Je gegevens zijn vanaf dit toestel opnieuw bewaard, maar inloggen op een ander toestel lukt pas weer nadat je hier één
+                  keer je wachtwoord intikt. Je wachtwoord en je herstelcode blijven dezelfde.
+                </p>
+                <TextField label="Wachtwoord">
+                  <input type="password" name="current-password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} />
+                </TextField>
+                <div className="card-actions">
+                  <button type="submit" disabled={busy || !cur}>{busy ? 'Bezig…' : 'Bevestigen'}</button>
+                </div>
+              </form>
+            )}
 
             <div className="card-actions">
               <button disabled={busy || sync.status === 'busy'} onClick={() => void act(sync.syncNow)}>

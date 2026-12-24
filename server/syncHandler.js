@@ -3,7 +3,7 @@
 // wachtwoord of code: de browser leidt daaruit een sleutel (om te versleutelen) en een id (de bestandsnaam) af,
 // en stuurt enkel het id. Wie het id kent, mag het bestand lezen, vervangen en verwijderen.
 // Per account zijn er drie bestanden: de gegevens, het wachtwoordbestand en het bestand bij de herstelcode.
-//   GET  /api/sync?ping=1          -> { ok, configured }
+//   GET  /api/sync?ping=1          -> { ok, configured, store }   (ping=2: ook of de opslag bereikbaar is; ping=3: volledige proef)
 //   GET  /api/sync?id=<64 hex>     -> { ok, found, etag, at, body }
 //   PUT  /api/sync  { id, body, at, ifMatch }   ifMatch = etag van de versie waarop je verder werkte, of null om aan te maken
 //        -> { ok, etag } | 409 { error: 'conflict' } als er ondertussen een andere versie staat
@@ -38,7 +38,23 @@ export function makeSyncHandler(store) {
       if (tooMany(req)) return res.status(429).json({ ok: false, error: 'slow_down' });
       if (!store.configured()) return res.status(req.query?.ping ? 200 : 501).json({ ok: false, configured: false, error: 'not_configured' });
       if (req.method === 'GET') {
-        if (req.query?.ping) return res.status(200).json({ ok: true, configured: true });
+        if (req.query?.ping) {
+          const kind = store.kind || 'memory';
+          // ping=2: kan de opslag echt gelezen worden? ping=3: volledige proef met een proefbestand (enkel waar de opslag dat aanbiedt).
+          if (String(req.query.ping) === '2') {
+            try {
+              await store.read('0'.repeat(64));
+              return res.status(200).json({ ok: true, configured: true, store: kind, reachable: true });
+            } catch (e) {
+              return res.status(200).json({ ok: false, configured: true, store: kind, reachable: false, reason: String(e?.message || e).slice(0, 220) });
+            }
+          }
+          if (String(req.query.ping) === '3' && store.selfTest) {
+            const steps = await store.selfTest();
+            return res.status(200).json({ ok: steps.every((x) => x.ok), configured: true, store: kind, steps });
+          }
+          return res.status(200).json({ ok: true, configured: true, store: kind });
+        }
         const id = String(req.query?.id || '');
         if (!ID_RE.test(id)) return res.status(400).json({ ok: false, error: 'bad_id' });
         const cur = await store.read(id);

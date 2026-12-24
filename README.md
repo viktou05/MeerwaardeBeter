@@ -67,3 +67,14 @@ npm test
 ```
 
 Vercel herkent Vite vanzelf (build `npm run build`, output `dist`). Elke push naar `main` zet een nieuwe versie online.
+
+## Opslag van de accounts: Supabase (of Vercel Blob)
+
+Het eindpunt `/api/sync` bewaart enkel versleutelde bestanden. Waar ze terechtkomen hangt af van de omgevingsvariabelen in Vercel:
+
+- **Supabase** zodra `SUPABASE_URL` en `SUPABASE_SECRET_KEY` ingesteld zijn. Maak eerst de tabel met `supabase/sync_files.sql` (SQL Editor > plakken > Run). Op het gratis plan van Supabase worden geen verzoeken aangerekend; een project pauzeert wel na een week zonder activiteit.
+- **Vercel Blob** als die twee ontbreken. Gratis tot 2.000 schrijfbewerkingen per maand; daarboven blokkeert Vercel de opslag 30 dagen.
+
+Nakijken: `/api/sync?ping=1` zegt welke opslag gebruikt wordt, `?ping=2` of ze bereikbaar is, `?ping=3` doet een volledige proef met een proefbestand (aanmaken, lezen, bijwerken, verwijderen).
+
+Na een verhuis van de opslag zetten ingelogde toestellen hun gegevens vanzelf terug. Het wachtwoordbestand kan enkel met het wachtwoord opnieuw gemaakt worden: de app vraagt het één keer ("Bevestig je wachtwoord").

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error gewone JavaScript-module zonder types
 import { makeSyncHandler, memoryStore } from '../server/syncHandler.js';
-import { AccountError, changePassword, checkPassword, deleteAccount, logIn, passwordProblem, resetWithCode, signUp, validEmail } from './account';
+import { AccountError, accountFilesMissing, changePassword, checkPassword, deleteAccount, logIn, passwordProblem, resetWithCode, restoreAccount, signUp, validEmail } from './account';
 import { apiGet, apiPut, derive, encrypt, newCode } from './sync';
 
 let store: ReturnType<typeof memoryStore>;
@@ -124,6 +124,31 @@ describe('account', () => {
     const made = await signUp('bob@example.com', PW, code2);
     expect(made.code).toBe(code2);
     expect(await kind(signUp('carol@example.com', PW, code2))).toBe('has-account');
+  });
+
+  it('na een verhuis van de opslag zet een ingelogd toestel het account terug met hetzelfde wachtwoord en dezelfde code', async () => {
+    const made = await signUp(MAIL, PW);
+    const account = { email: made.email, pwId: made.pwId };
+    expect(await accountFilesMissing(made.code)).toBe(false);
+    install(); // de opslag is leeg: alles van vroeger is weg
+    expect(store.files.size).toBe(0);
+    expect(await accountFilesMissing(made.code)).toBe(true);
+    expect(await kind(logIn(MAIL, PW))).toBe('wrong-login');
+    expect(await kind(restoreAccount(account, 'een ander wachtwoord 1', made.code))).toBe('wrong-password');
+    expect(store.files.size).toBe(0);
+    const back = await restoreAccount(account, PW, made.code);
+    expect(back).toMatchObject({ email: made.email, pwId: made.pwId, code: made.code });
+    expect(store.files.size).toBe(2);
+    expect(await accountFilesMissing(made.code)).toBe(false);
+    expect((await logIn(MAIL, PW)).code).toBe(made.code);
+    // nog eens terugzetten verandert niets
+    await restoreAccount(account, PW, made.code);
+    expect(store.files.size).toBe(2);
+    // ontbreekt enkel het wachtwoordbestand, dan komt ook dat terug
+    await store.remove(made.pwId);
+    expect(await accountFilesMissing(made.code)).toBe(true);
+    await restoreAccount(account, PW, made.code);
+    expect((await logIn(MAIL, PW)).code).toBe(made.code);
   });
 
   it('account verwijderen haalt alles weg uit de cloud', async () => {

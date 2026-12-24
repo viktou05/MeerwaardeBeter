@@ -1,12 +1,16 @@
-// Synchronisatie-eindpunt: bewaart de versleutelde gegevens in een privé Vercel Blob-store.
-// Werkt zodra er in Vercel een Blob-store aan dit project gekoppeld is (Storage > Create > Blob, toegang "Private").
-// Vercel Blob pauzeert niet bij inactiviteit en is gratis binnen de limieten van het Hobby-plan.
+// Synchronisatie-eindpunt: bewaart de versleutelde gegevens.
+// Staan SUPABASE_URL en SUPABASE_SECRET_KEY in de omgevingsvariabelen, dan gaat alles naar de Supabase-tabel
+// sync_files (zie supabase/sync_files.sql): daar worden op het gratis plan geen verzoeken aangerekend.
+// Anders valt het eindpunt terug op een privé Vercel Blob-store (gratis tot 2.000 schrijfbewerkingen per maand;
+// daarboven blokkeert Vercel de opslag 30 dagen).
 import { get, put, list, del, BlobPreconditionFailedError } from '@vercel/blob';
 import { makeSyncHandler } from '../server/syncHandler.js';
+import { supabaseStore } from '../server/supabaseStore.js';
 
 const path = (id) => `sync/${id}.json`;
 
 const blobStore = {
+  kind: 'blob',
   configured: () => !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID),
   count: async () => (await list({ prefix: 'sync/', limit: 1000 })).blobs.length,
   // useCache: false leest rechtstreeks uit de opslag, zodat een net bewaarde versie meteen zichtbaar is.
@@ -35,5 +39,8 @@ const blobStore = {
   },
 };
 
-export default makeSyncHandler(blobStore);
+const supabaseKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+const store = process.env.SUPABASE_URL && supabaseKey ? supabaseStore({ url: process.env.SUPABASE_URL, key: supabaseKey }) : blobStore;
+
+export default makeSyncHandler(store);
 

@@ -32,6 +32,8 @@ export interface Payload {
   plan: Plan;
   meerwaarde: AppData;
   savedAt?: string;
+  /** Enkel bij opnieuw aanmaken na een lege cloud: de datum van de versie waarmee het toestel toen gelijk stond. */
+  restoredFrom?: string;
 }
 
 export interface SyncCtl {
@@ -259,7 +261,10 @@ export function useSync(plan: Plan, data: AppData, apply: (p: Plan, d: AppData) 
     const { plan: p, data: d } = latest.current;
     const { key, id } = await derive(cur.code);
     const at = new Date().toISOString();
-    const body = await encrypt(key, JSON.stringify({ later: 1, plan: p, meerwaarde: d, savedAt: at } satisfies Payload));
+    // Was de cloud leeg terwijl dit toestel al eens synchroniseerde (de opslag is verhuisd of gewist), dan gaat mee
+    // van wanneer deze versie dateert. Een toestel dat nadien nog synchroniseerde, neemt ze dan niet blind over.
+    const restoredFrom = ifMatch === null && cur.at ? cur.at : undefined;
+    const body = await encrypt(key, JSON.stringify({ later: 1, plan: p, meerwaarde: d, savedAt: at, ...(restoredFrom ? { restoredFrom } : {}) } satisfies Payload));
     const hash = await fingerprint(p, d);
     const etag = await apiPut(id, body, at, ifMatch);
     setStored({ ...cur, etag, hash, at });
@@ -298,7 +303,9 @@ export function useSync(plan: Plan, data: AppData, apply: (p: Plan, d: AppData) 
       return;
     }
     const localUnchanged = cur.hash !== undefined && localHash === cur.hash;
-    if ((localEmpty || localUnchanged) && !(remoteEmpty && !localEmpty)) {
+    // De cloudversie is teruggezet door een toestel dat minder recent synchroniseerde dan dit: mogelijk ouder dan wat hier staat.
+    const olderRestore = !localEmpty && !!raw.restoredFrom && !!cur.at && raw.restoredFrom < cur.at;
+    if ((localEmpty || localUnchanged) && !(remoteEmpty && !localEmpty) && !olderRestore) {
       // Dit toestel heeft zelf niets nieuws: de cloudversie overnemen.
       setStored({ ...cur, etag: remote.etag, hash: remoteHash, at: remote.at });
       applyRef.current(rp, rd);
@@ -308,7 +315,7 @@ export function useSync(plan: Plan, data: AppData, apply: (p: Plan, d: AppData) 
     }
     // Beide kanten zijn veranderd (of de cloud is leeg terwijl hier gegevens staan): jij kiest.
     blocked.current = true;
-    setConflict({ at: remote.at, etag: remote.etag, remote: { later: 1, plan: rp, meerwaarde: rd, savedAt: raw.savedAt } });
+    setConflict({ at: remote.at, etag: remote.etag, remote: { later: 1, plan: rp, meerwaarde: rd, savedAt: raw.savedAt, ...(olderRestore ? { restoredFrom: raw.restoredFrom } : {}) } });
     setStatus('conflict');
   };
 

@@ -8,7 +8,7 @@ import { useSync, isEmpty } from './sync';
 import { KeepBanners, syncLine, readBackup, writeBackup } from './later/Keep';
 import { AccountDialog } from './later/AccountDialog';
 import { thinSnapshots } from './later/History';
-import { readAccount, writeAccount, type Account } from './account';
+import { accountFilesMissing, readAccount, writeAccount, type Account } from './account';
 import Meerwaarde from './Meerwaarde';
 import Icon from './components/Icon';
 import Home from './later/Home';
@@ -132,6 +132,14 @@ export default function App() {
   // Elke dag dat de app opengaat en er iets in staat, noteert Later één keer je stand: zo groeit de grafiek op de
   // voorpagina vanzelf. Met een account wacht dat tot de synchronisatie klaar is, zodat twee toestellen op dezelfde
   // dag niet elk een eigen stand toevoegen (wat een conflict zou geven).
+  // Na een verhuis van de opslag kunnen de accountbestanden ontbreken: één keer per bezoek nakijken, zodra de synchronisatie werkt.
+  const [accountBroken, setAccountBroken] = useState(false);
+  const brokenChecked = useRef(false);
+  useEffect(() => {
+    if (brokenChecked.current || sync.status !== 'ok' || !sync.code || !account) return;
+    brokenChecked.current = true;
+    accountFilesMissing(sync.code).then(setAccountBroken, () => undefined);
+  }, [sync.status, sync.code, account]);
   const syncSettled = sync.status === 'off' || sync.status === 'ok';
   useEffect(() => {
     if (!syncSettled || !hasData) return;
@@ -202,6 +210,14 @@ export default function App() {
       </header>
       <main id="inhoud" tabIndex={-1}>
         <KeepBanners sync={sync} today={today} hasData={hasData} download={download} openSync={() => setSyncOpen(true)} />
+        {accountBroken && !syncOpen && (
+          <div className="card warn notice" role="status">
+            <p>
+              <strong>Bevestig je wachtwoord.</strong> De opslag van de app is verhuisd. Je gegevens zijn veilig, maar inloggen op een ander toestel lukt pas weer nadat je hier één keer je wachtwoord intikt.
+            </p>
+            <button onClick={() => setSyncOpen(true)}>Wachtwoord bevestigen</button>
+          </div>
+        )}
         {section === 'vermogen' && <VermogenPage {...ctx} wealth={wealth} assets={data.assets} setAssetType={setAssetType} prices={prices} />}
         {section === 'tijdlijn' && <Home {...ctx} />}
         {section === 'pensioen' && <PensionPage {...ctx} />}
@@ -234,7 +250,7 @@ export default function App() {
           {msg && <span role="status">{msg}</span>}
         </div>
       </footer>
-      {syncOpen && <AccountDialog sync={sync} account={account} setAccount={setAccount} wipeLocal={wipeLocal} onClose={() => setSyncOpen(false)} />}
+      {syncOpen && <AccountDialog sync={sync} account={account} setAccount={setAccount} wipeLocal={wipeLocal} onClose={() => setSyncOpen(false)} broken={accountBroken} onRepaired={() => setAccountBroken(false)} />}
       {tour && <Tour ask={tour === 'ask'} section={section} go={go} onStart={() => setTour(true)} onClose={endTour} />}
     </div>
   );

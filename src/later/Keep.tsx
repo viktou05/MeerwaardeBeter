@@ -75,8 +75,10 @@ export function KeepBanners(props: { sync: SyncCtl; today: string; hasData: bool
         <div className="card warn" role="alert">
           <strong>Er zijn twee verschillende versies van je gegevens.</strong>
           <p>
-            Op dit toestel heb je iets aangepast, en ondertussen kwam er in de cloud een andere versie bij{sync.conflict.at ? ` (bewaard op ${when(sync.conflict.at)})` : ''}. Welke wil je houden? De
-            andere blijft op dit toestel staan als reservekopie, die je kan downloaden bij je account.
+            {sync.conflict.remote.restoredFrom
+              ? `De opslag van de app is verhuisd, en een ander toestel heeft zijn versie teruggezet. Dat toestel had minder recent gesynchroniseerd dan dit (laatst op ${when(sync.conflict.remote.restoredFrom)}), dus de versie van dit toestel is wellicht de recentste.`
+              : `Op dit toestel heb je iets aangepast, en ondertussen kwam er in de cloud een andere versie bij${sync.conflict.at ? ` (bewaard op ${when(sync.conflict.at)})` : ''}.`}{' '}
+            Welke wil je houden? De andere blijft op dit toestel staan als reservekopie, die je kan downloaden bij je account.
           </p>
           <div className="card-actions">
             <button onClick={() => void sync.resolve('local')}>De versie van dit toestel</button>
