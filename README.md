@@ -72,7 +72,7 @@ Vercel herkent Vite vanzelf (build `npm run build`, output `dist`). Elke push na
 
 Het eindpunt `/api/sync` bewaart enkel versleutelde bestanden. Waar ze terechtkomen hangt af van de omgevingsvariabelen in Vercel:
 
-- **Supabase** zodra `SUPABASE_URL` en `SUPABASE_SECRET_KEY` ingesteld zijn. Maak eerst de tabel met `supabase/sync_files.sql` (SQL Editor > plakken > Run). Op het gratis plan van Supabase worden geen verzoeken aangerekend; een project pauzeert wel na een week zonder activiteit.
+- **Supabase** zodra `SUPABASE_SECRET_KEY` ingesteld is (`SUPABASE_URL` is optioneel: zonder geldt het projectadres uit `api/sync.js`). Maak eerst de tabel met `supabase/sync_files.sql` (SQL Editor > plakken > Run). Op het gratis plan van Supabase worden geen verzoeken aangerekend; een project pauzeert wel na een week zonder activiteit.
 - **Vercel Blob** als die twee ontbreken. Gratis tot 2.000 schrijfbewerkingen per maand; daarboven blokkeert Vercel de opslag 30 dagen.
 
 Nakijken: `/api/sync?ping=1` zegt welke opslag gebruikt wordt, `?ping=2` of ze bereikbaar is, `?ping=3` doet een volledige proef met een proefbestand (aanmaken, lezen, bijwerken, verwijderen).

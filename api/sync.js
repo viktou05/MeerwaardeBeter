@@ -40,7 +40,10 @@ const blobStore = {
 };
 
 const supabaseKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
-const store = process.env.SUPABASE_URL && supabaseKey ? supabaseStore({ url: process.env.SUPABASE_URL, key: supabaseKey }) : blobStore;
+// Het adres van het Supabase-project is niet geheim (het staat ook in elke website die Supabase gebruikt); de sleutel wel.
+// Staat SUPABASE_URL niet ingesteld, dan geldt het adres van het project waarin de tabel sync_files gemaakt is.
+const supabaseUrl = process.env.SUPABASE_URL || 'https://ljiqrgffvclohnfuasjh.supabase.co';
+const store = supabaseKey ? supabaseStore({ url: supabaseUrl, key: supabaseKey }) : blobStore;
 
 // Bij ?ping=1 ook melden welke Supabase-instellingen er staan (enkel de namen, nooit de waarden): zo is een tikfout of een
 // ontbrekende instelling meteen te zien.
