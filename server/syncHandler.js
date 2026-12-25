@@ -31,7 +31,7 @@ const MAX_FILES = 900; // drie bestanden per account: ruimte voor 300 accounts
 // Etags vergelijken zonder aanhalingstekens of W/-voorvoegsel, zodat de schrijfwijze geen valse conflicten geeft.
 const bare = (e) => String(e || '').replace(/^W\//, '').replace(/"/g, '');
 
-export function makeSyncHandler(store) {
+export function makeSyncHandler(store, opts = {}) {
   return async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     try {
@@ -53,7 +53,7 @@ export function makeSyncHandler(store) {
             const steps = await store.selfTest();
             return res.status(200).json({ ok: steps.every((x) => x.ok), configured: true, store: kind, steps });
           }
-          return res.status(200).json({ ok: true, configured: true, store: kind });
+          return res.status(200).json({ ok: true, configured: true, store: kind, ...(opts.pingInfo ? opts.pingInfo() : {}) });
         }
         const id = String(req.query?.id || '');
         if (!ID_RE.test(id)) return res.status(400).json({ ok: false, error: 'bad_id' });

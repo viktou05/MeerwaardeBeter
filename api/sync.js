@@ -42,5 +42,14 @@ const blobStore = {
 const supabaseKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 const store = process.env.SUPABASE_URL && supabaseKey ? supabaseStore({ url: process.env.SUPABASE_URL, key: supabaseKey }) : blobStore;
 
-export default makeSyncHandler(store);
+// Bij ?ping=1 ook melden welke Supabase-instellingen er staan (enkel de namen, nooit de waarden): zo is een tikfout of een
+// ontbrekende instelling meteen te zien.
+const pingInfo = () => ({
+  settings: Object.keys(process.env)
+    .filter((k) => /supa/i.test(k))
+    .sort()
+    .map((k) => ({ name: k, filled: !!String(process.env[k] || '').trim() })),
+});
+
+export default makeSyncHandler(store, { pingInfo });
 
