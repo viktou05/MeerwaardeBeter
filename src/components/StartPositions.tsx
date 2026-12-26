@@ -33,10 +33,11 @@ export default function StartPositions(ctx: Ctx) {
           Alles wat je vóór 2026 kocht, krijgt als fiscale aankoopprijs de <strong>slotkoers van 31/12/2025</strong>. Je geeft dus per
           rekening enkel in wat je toen bezat: aantal en koers. Je vindt dit op het jaaroverzicht of de waardestaat van je broker.
         </p>
-        <Help title="Wat met de historische aankoopprijs?">
-          Kocht je een effect vroeger duurder dan de koers op 31/12/2025, dan mag je bij verkoop tot en met 31/12/2030 die hogere
-          historische prijs gebruiken (met bewijs). Dat kan je meerwaarde verkleinen tot nul, maar nooit een minderwaarde maken. Vul het
-          veld alleen in als die prijs hoger ligt dan de waarde op 31/12/2025; anders mag je het leeg laten.
+        <Help title="Wat met wat je er zelf voor betaalde?">
+          Vul in wat je destijds in totaal voor de positie betaalde, dan toont Vermogen je echte winst sinds je aankoop. Laat je het
+          leeg, dan telt je winst vanaf 31/12/2025. Voor de belasting speelt het enkel als je duurder kocht dan de koers op 31/12/2025:
+          dan mag je bij verkoop tot en met 31/12/2030 die hogere prijs gebruiken (met bewijs). Dat kan je meerwaarde verkleinen tot nul,
+          maar nooit een minderwaarde maken. Een lagere aankoopprijs verandert niets aan je belasting.
         </Help>
         <p className="muted small">Totale waarde op 31/12/2025: {fmtEUR(total)}</p>
       </Card>
@@ -53,7 +54,7 @@ export default function StartPositions(ctx: Ctx) {
                     <th className="r">Aantal</th>
                     <th className="r">Koers 31/12/2025 (€/stuk)</th>
                     <th className="r">Waarde</th>
-                    <th className="r">Historische aankoopprijs totaal (optioneel)</th>
+                    <th className="r">Zelf betaald, totaal (optioneel)</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -80,7 +81,7 @@ export default function StartPositions(ctx: Ctx) {
                         </td>
                         <td className="r">{fmtEUR(p.quantity * p.value20251231PerUnit)}</td>
                         <td className="r">
-                          <NumInput value={p.historicalCostTotal} onChange={(v) => set({ historicalCostTotal: v })} placeholder="—" ariaLabel="Historische aankoopprijs" />
+                          <NumInput value={p.historicalCostTotal} onChange={(v) => set({ historicalCostTotal: v })} placeholder="—" ariaLabel="Zelf betaald, totaal" />
                         </td>
                         <td>
                           <HoldButton className="icon hold-ring" aria-label="Verwijderen" collapse="tr" onConfirm={() => update((d) => ({ ...d, startPositions: d.startPositions.filter((x) => x.id !== p.id) }))}>

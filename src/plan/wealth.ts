@@ -33,6 +33,35 @@ export interface WItem {
   assetType?: AssetType;
   /** Geen koers ingevuld: aankoopwaarde gebruikt. */
   noPrice?: boolean;
+  /** Positie uit de portefeuille met een koers: wat je betaalde voor wat je nu nog hebt. */
+  cost?: number;
+  /** Waarde nu min wat je betaalde. */
+  gain?: number;
+  /**
+   * De echte aankoopprijs is niet bekend (gekocht vóór 2026 en niet ingevuld bij de startposities):
+   * dan telt de waarde op 31/12/2025 als inleg, en is de winst die sinds 2026.
+   */
+  costApprox?: boolean;
+}
+
+/** Winst op de beleggingen in de portefeuille die een koers hebben: waarde nu tegenover wat je ervoor betaalde. */
+export interface Invest {
+  cost: number;
+  value: number;
+  gain: number;
+  /** Winst in % van de inleg. */
+  pct: number;
+  count: number;
+  /** Aantal posities waarvan de echte aankoopprijs ontbreekt (winst geteld vanaf 31/12/2025). */
+  approx: number;
+}
+
+export function investOf(items: WItem[]): Invest | undefined {
+  const its = items.filter((i) => i.cost !== undefined && i.gain !== undefined);
+  if (!its.length) return undefined;
+  const cost = its.reduce((s, i) => s + i.cost!, 0);
+  const value = its.reduce((s, i) => s + i.value, 0);
+  return { cost, value, gain: value - cost, pct: cost > 0 ? ((value - cost) / cost) * 100 : 0, count: its.length, approx: its.filter((i) => i.costApprox).length };
 }
 
 export interface Wealth {
@@ -46,6 +75,8 @@ export interface Wealth {
   /** Oudste koersdatum van de portefeuille. */
   priceDate?: string;
   unpriced: number;
+  /** Winst op de beleggingen tegenover de inleg; ontbreekt als er geen posities met een koers zijn. */
+  invest?: Invest;
 }
 
 export function wealthOf(plan: Plan, data: AppData, holdings: Holding[]): Wealth {
@@ -61,6 +92,9 @@ export function wealthOf(plan: Plan, data: AppData, holdings: Holding[]): Wealth
       const noPrice = h.marketValue === undefined;
       if (noPrice) unpriced++;
       else if (asset?.priceDate && (!priceDate || asset.priceDate < priceDate)) priceDate = asset.priceDate;
+      // Wat je betaalde voor wat er nog staat: de echte aankoopprijs als die bekend is, anders de waarde op 31/12/2025.
+      const cost = h.lots.reduce((s, l) => s + l.quantity * (l.pre2026 ? (l.historicalPerUnit ?? l.basisPerUnit) : l.basisPerUnit), 0);
+      const costApprox = h.lots.some((l) => l.quantity > 1e-12 && l.pre2026 && l.historicalPerUnit === undefined);
       items.push({
         key: `h-${h.key}`,
         name: asset?.name ?? 'Onbekend effect',
@@ -70,6 +104,7 @@ export function wealthOf(plan: Plan, data: AppData, holdings: Holding[]): Wealth
         assetId: asset?.id,
         assetType: asset?.type,
         noPrice,
+        ...(noPrice ? {} : { cost, gain: h.marketValue! - cost, costApprox }),
       });
     }
   }
@@ -82,5 +117,5 @@ export function wealthOf(plan: Plan, data: AppData, holdings: Holding[]): Wealth
   const property = items.filter((i) => i.cls === 'vastgoed').reduce((s, i) => s + i.value, 0);
   const financial = items.reduce((s, i) => s + i.value, 0) - property;
   const debt = plan.loans.reduce((s, l) => s + l.balance, 0);
-  return { items, byClass, financial, property, debt, net: financial + property - debt, priceDate, unpriced };
+  return { items, byClass, financial, property, debt, net: financial + property - debt, priceDate, unpriced, invest: investOf(items) };
 }

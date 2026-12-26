@@ -6,7 +6,7 @@ import type { Asset, AssetType } from '../engine/types';
 import { fmtDate, fmtEUR0 } from '../format';
 import { BE_MIX, groupFor, PEER_SOURCE, peerHeadline, placeAt, SINCE_2021, START_AGE, START_VALUE, type PeerResult } from '../plan/peers';
 import { exposureOf, FUNDS, guessProfile, SECTOR_LABEL, type Exposure, type Sector } from '../plan/sectors';
-import { W_CLASSES, type Wealth, type WClass, type WItem } from '../plan/wealth';
+import { investOf, W_CLASSES, type Wealth, type WClass, type WItem } from '../plan/wealth';
 import { RollingNumber } from '../components/Motion';
 import Icon from '../components/Icon';
 import WealthChart from './Chart';
@@ -16,6 +16,50 @@ const ASSET_TYPES: AssetType[] = ['ETF', 'Fonds', 'Aandeel', 'Obligatie', 'Crypt
 const label = (k: WClass) => W_CLASSES.find((c) => c.key === k)!.label;
 const pct = (v: number, total: number) => (total > 0 ? (v / total) * 100 : 0);
 const fmtPct = (p: number) => `${p < 1 && p > 0 ? '<1' : Math.round(p).toLocaleString('nl-BE')}%`;
+
+/* ---------- Winst of verlies ---------- */
+
+const signed = (n: number) => `${n >= 0 ? '+' : '−'} ${fmtEUR0(Math.abs(n))}`;
+const signedPct = (gain: number, cost: number) =>
+  cost > 0 ? `${gain >= 0 ? '+' : '−'}${Math.abs((gain / cost) * 100).toLocaleString('nl-BE', { maximumFractionDigits: 1 })}%` : '';
+const tone = (n: number) => (n > 0.5 ? 'pos' : n < -0.5 ? 'neg' : '');
+/** Volledige uitleg bij één positie, voor wie erover gaat met de muis. */
+const gainTitle = (it: WItem) =>
+  it.gain === undefined
+    ? undefined
+    : `${it.costApprox ? 'Waarde op 31/12/2025' : 'Betaald'} ${fmtEUR0(it.cost)} · nu ${fmtEUR0(it.value)} · ${it.gain >= 0 ? 'winst' : 'verlies'} ${signed(it.gain)} (${signedPct(it.gain, it.cost!)})${it.costApprox ? ' sinds 31/12/2025' : ''}`;
+
+/** Winst of verlies van één soort (ETF’s, aandelen, crypto), en per positie erin. */
+function GainList({ items }: { items: WItem[] }) {
+  const its = items.filter((i) => i.gain !== undefined).sort((a, b) => Math.abs(b.gain!) - Math.abs(a.gain!));
+  const t = investOf(its);
+  if (!t) return null;
+  return (
+    <>
+      <p className="detail-sub">Winst of verlies</p>
+      <p className="gain-total">
+        <strong className={tone(t.gain)}>
+          {signed(t.gain)} <span>({signedPct(t.gain, t.cost)})</span>
+        </strong>
+        <span className="muted">{fmtEUR0(t.cost)} ingelegd</span>
+      </p>
+      <ul className="gains">
+        {its.map((i) => (
+          <li key={i.key} title={gainTitle(i)}>
+            <span className="gains-name">
+              {i.name}
+              {i.costApprox && <sup>*</sup>}
+              {i.where && <small> · {i.where}</small>}
+            </span>
+            <b className={tone(i.gain!)}>{signed(i.gain!)}</b>
+            <span className={`gains-pct ${tone(i.gain!)}`}>{signedPct(i.gain!, i.cost!)}</span>
+          </li>
+        ))}
+      </ul>
+      {t.approx > 0 && <p className="muted small">* Aankoopprijs niet ingevuld: winst sinds 31/12/2025.</p>}
+    </>
+  );
+}
 
 /* ---------- Taartdiagram ---------- */
 
@@ -91,11 +135,12 @@ function Bars({ rows, total }: { rows: { label: string; value: number; muted?: b
   );
 }
 
-function ExposureView({ x, title, funds = true }: { x: Exposure; title: string; funds?: boolean }) {
+function ExposureView({ x, title, funds = true, lead }: { x: Exposure; title: string; funds?: boolean; lead?: ReactNode }) {
   const unknown = x.sectors.find((s) => s.key === 'unknown');
   return (
     <>
       <h3>{title}</h3>
+      {lead}
       <p className="detail-sub">{funds ? 'Per sector, doorgekeken in je fondsen' : 'Per sector'}</p>
       <Bars rows={x.sectors.map((s) => ({ label: s.label, value: s.value, muted: s.key === 'unknown' || s.key === 'other' }))} total={x.total} />
       <p className="detail-sub">Waarin</p>
@@ -302,6 +347,16 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; assets: As
       ...W_CLASSES.flatMap((c) => classItems(c.key)).filter((it) => it.noPrice).map((it) => it.name),
     ]),
   ].sort((x, y) => x.localeCompare(y));
+  // Winst op de beleggingen tegenover wat je ervoor betaalde (enkel posities met een koers).
+  const inv = w.invest;
+  const toStart = () => {
+    try {
+      sessionStorage.setItem('later.mwTab', 'start');
+    } catch {
+      /* dan opent het overzicht */
+    }
+    go('meerwaarde');
+  };
   const p = ctx.projection;
   const short = p ? p.gap < -0.5 : false;
 
@@ -314,11 +369,12 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; assets: As
   const activeValue = active ? (allParts.find((p) => p.key === active)?.v ?? 0) : 0;
   let detail: ReactNode;
   if (active === 'etf' || active === 'aandelen') {
-    detail = <ExposureView x={exposureOf(classItems(active), profileOf)} title={label(active)} funds={active === 'etf'} />;
+    detail = <ExposureView x={exposureOf(classItems(active), profileOf)} title={label(active)} funds={active === 'etf'} lead={<GainList items={classItems(active)} />} />;
   } else if (active) {
     detail = (
       <>
         <h3>{label(active)}</h3>
+        <GainList items={classItems(active)} />
         <p className="detail-sub">Wat erin zit</p>
         <Bars rows={classItems(active).map((i) => ({ label: i.where ? `${i.name} · ${i.where}` : i.name, value: i.value }))} total={activeValue} />
       </>
@@ -349,6 +405,26 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; assets: As
               </strong>
             </span>{' '}
             sinds je met Later begon op {fmtDate(start.date)}.
+          </p>
+        )}
+        {inv && (
+          <p className="lead invest">
+            <span className={tone(inv.gain)}>
+              <strong>{signed(inv.gain)}</strong> ({signedPct(inv.gain, inv.cost)})
+            </span>{' '}
+            {inv.gain >= 0 ? 'winst' : 'verlies'} op je beleggingen{inv.approx === inv.count ? ' sinds 31/12/2025' : ''}: {fmtEUR0(inv.cost)} {inv.approx === inv.count ? 'waard op die dag' : 'ingelegd'}, nu{' '}
+            {fmtEUR0(inv.value)}.
+            {inv.approx > 0 && (
+              <>
+                {' '}
+                {inv.approx === inv.count
+                  ? 'Om je winst sinds je aankoop te zien:'
+                  : `Van ${inv.approx} van de ${inv.count} posities ontbreekt je aankoopprijs; daar telt de winst vanaf 31/12/2025.`}{' '}
+                <button className="link" onClick={toStart}>
+                  Vul in wat je betaalde
+                </button>
+              </>
+            )}
           </p>
         )}
         <PriceNotice names={noPriceNames} go={go} />
@@ -470,7 +546,7 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; assets: As
                 const asset = assetOf(it.assetId);
                 const sel = hasProfile(it) && asset ? <ProfileSelect asset={asset} value={chosen(asset.id)} onChange={(v) => setProfile(asset.id, v)} /> : null;
                 return (
-                  <tr key={it.key}>
+                  <tr key={it.key} title={gainTitle(it)}>
                     <td>
                       <strong>{it.name}</strong>
                       {it.noPrice && <span className="muted small"> (geen koers)</span>}
@@ -495,7 +571,15 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; assets: As
                       </span>
                     </td>
                     <td className="hide-sm">{sel ?? <span className="muted">—</span>}</td>
-                    <td className="r">{fmtEUR0(it.value)}</td>
+                    <td className="r">
+                      {fmtEUR0(it.value)}
+                      {it.gain !== undefined && (
+                        <span className={`gain-sub ${tone(it.gain)}`}>
+                          {signed(it.gain)}
+                          {it.costApprox && '*'}
+                        </span>
+                      )}
+                    </td>
                     <td className="r muted hide-sm">{fmtPct(pct(it.value, assets))}</td>
                   </tr>
                 );
@@ -513,6 +597,7 @@ export default function VermogenPage(ctx: PlanCtx & { wealth: Wealth; assets: As
             Meerwaardebelasting
           </button>
           . Bij “Waarin” kies je per ETF of aandeel waar het in belegt; bekende fondsen en aandelen staan al juist.
+          {inv && inv.approx > 0 && ' * Aankoopprijs niet ingevuld: winst sinds 31/12/2025.'}
         </p>
       </section>
 

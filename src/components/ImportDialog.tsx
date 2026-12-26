@@ -122,7 +122,8 @@ export default function ImportDialog({ mode, onClose, data, update }: Ctx & { mo
           assetId: asset.id,
           quantity: s.quantity,
           value20251231PerUnit: s.pricePerUnitEUR,
-          historicalCostTotal: s.historicalCostEUR && s.historicalCostEUR > s.quantity * s.pricePerUnitEUR ? s.historicalCostEUR : undefined,
+          // Altijd bewaren als de broker ze geeft: fiscaal telt ze enkel als ze hoger ligt (dat regelt de rekenkern), en ze toont je winst bij Vermogen.
+          historicalCostTotal: s.historicalCostEUR && s.historicalCostEUR > 0 ? s.historicalCostEUR : undefined,
         });
         nS++;
       }
@@ -321,7 +322,7 @@ export default function ImportDialog({ mode, onClose, data, update }: Ctx & { mo
                       <th>Effect</th>
                       <th className="r">Aantal</th>
                       <th className="r">Koers 31/12/2025 €</th>
-                      <th className="r">Historische kost €</th>
+                      <th className="r">Zelf betaald €</th>
                       <th>Opmerking</th>
                     </tr>
                   </thead>

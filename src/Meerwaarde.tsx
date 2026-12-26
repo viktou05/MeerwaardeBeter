@@ -38,7 +38,17 @@ export interface Ctx {
 
 /** Het deel Meerwaardebelasting: de vroegere aparte site, nu een onderdeel van Later. */
 export default function Meerwaarde(props: Omit<Ctx, 'go'>) {
-  const [tab, setTab] = useState<Tab>(() => (props.data.accounts.length === 0 ? 'instellingen' : 'overzicht'));
+  const [tab, setTab] = useState<Tab>(() => {
+    // Een knop elders in de app kan een tabblad vragen (bv. "Vul in wat je betaalde" bij Vermogen).
+    try {
+      const want = sessionStorage.getItem('later.mwTab') as Tab | null;
+      sessionStorage.removeItem('later.mwTab');
+      if (want && props.data.accounts.length > 0 && ['overzicht', 'start', 'transacties', 'koersen', 'planner', 'jaar', 'instellingen'].includes(want)) return want;
+    } catch {
+      /* geen opslag: gewone start */
+    }
+    return props.data.accounts.length === 0 ? 'instellingen' : 'overzicht';
+  });
   const ctx: Ctx = { ...props, go: setTab };
   const tabsRef = useRef<HTMLElement>(null);
   useGlide(tabsRef, 'button.active', [tab]);
