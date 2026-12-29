@@ -180,7 +180,7 @@ export function byRetireAge(plan: Plan, nowYear: number, portfolioValue = 0, fro
 }
 
 /** Kleine, herhaalbare toevalsgenerator, zodat dezelfde invoer dezelfde slaagkans geeft. */
-function rng(seed: number) {
+export function rng(seed: number) {
   let a = seed >>> 0;
   const u = () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -201,23 +201,84 @@ export interface Simulation {
   band: { age: number; p10: number; p50: number; p90: number }[];
 }
 
-/** Speelt het plan af met toevallige jaarrendementen rond het verwachte rendement. */
+/** De toevallige jaren hangen enkel af van het aantal jaren, dus ze blijven bewaard: verschuif je een knop, dan hoeven ze niet opnieuw. */
+const shockCache = new Map<string, Float64Array>();
+function shocksFor(n: number, runs: number, seed: number): Float64Array {
+  const k = `${n}|${runs}|${seed}`;
+  let z = shockCache.get(k);
+  if (!z) {
+    const next = rng(seed);
+    z = new Float64Array(n * runs);
+    for (let i = 0; i < z.length; i++) z[i] = next();
+    if (shockCache.size > 20) shockCache.clear();
+    shockCache.set(k, z);
+  }
+  return z;
+}
+
+/**
+ * Speelt het plan af met toevallige jaarrendementen rond het verwachte rendement.
+ * Zelfde rekenregels als project(), maar wat in elk verloop gelijk is (leningen, uitgaven, eenmalige bedragen) wordt
+ * maar één keer berekend. engine.test.ts bewaakt dat beide exact hetzelfde uitkomen.
+ */
 export function simulate(plan: Plan, nowYear: number, portfolioValue = 0, runs = 400, seed = 20261214): Simulation | null {
   const base = project(plan, nowYear, portfolioValue);
   if (!base) return null;
   const n = base.rows.length;
-  const next = rng(seed);
-  const paths: number[][] = Array.from({ length: n }, () => []);
+  const { ageNow, retireAge } = base;
+  const endAge = ageNow + n - 1;
+  const infl = plan.inflationPct;
+  const z = shocksFor(n, runs, seed);
+
+  const pots = plan.pots.map((p) => ({ v: p.value, yearly: p.yearly, r: realRate(p.returnPct, infl), tax: p.payoutTaxPct / 100, vol: VOLATILITY[p.kind] / 100 }));
+  if (plan.includePortfolio && portfolioValue > 0) pots.push({ v: portfolioValue, yearly: 0, r: realRate(plan.portfolioReturnPct, infl), tax: 0, vol: PORTFOLIO_VOL / 100 });
+  pots.push({ v: 0, yearly: 0, r: realRate(plan.portfolioReturnPct, infl), tax: 0, vol: PORTFOLIO_VOL / 100 }); // eenmalige bedragen
+  const k = pots.length;
+  const rAfter = realRate(plan.returnAfterPct, infl);
+  const volAfter = (plan.volAfterPct ?? 0) / 100;
+  const rent = plan.properties.reduce((s, p) => s + p.rentMonthly, 0);
+  const loans = plan.loans.map((l) => loanSchedule(l.balance, l.ratePct, l.monthly, n - 1, infl).perYear);
+  const need = new Float64Array(n);
+  const oneOff = new Float64Array(n);
+  for (let t = 0; t < n; t++) {
+    need[t] = Math.max(0, (plan.wantMonthly - plan.statePension - rent) * 12) + loans.reduce((s, l) => s + l[t].paid, 0);
+    oneOff[t] = (plan.events ?? []).filter((e) => Math.round(e.age) === ageNow + t && (t > 0 || e.age >= ageNow)).reduce((s, e) => s + e.amount, 0);
+  }
+
+  const paths = Array.from({ length: n }, () => new Float64Array(runs));
+  const v = new Float64Array(k);
   let ok = 0;
   for (let i = 0; i < runs; i++) {
-    const shock = Array.from({ length: n }, next);
-    const p = project(plan, nowYear, portfolioValue, shock)!;
-    if (p.depletedAt === undefined) ok++;
-    p.rows.forEach((r, t) => paths[t].push(r.liquid));
+    for (let j = 0; j < k; j++) v[j] = pots[j].v;
+    let capital = 0;
+    let depleted = false;
+    for (let t = 0; t < n; t++) {
+      const age = ageNow + t;
+      const shock = z[i * n + t];
+      if (oneOff[t] !== 0) {
+        if (age > retireAge) capital = Math.max(0, capital + oneOff[t]);
+        else v[k - 1] += oneOff[t];
+      }
+      if (age < retireAge) {
+        let liquid = 0;
+        for (let j = 0; j < k; j++) {
+          liquid += v[j];
+          v[j] = v[j] * (1 + Math.max(-0.95, pots[j].r + pots[j].vol * shock)) + pots[j].yearly;
+        }
+        paths[t][i] = liquid;
+        continue;
+      }
+      if (age === retireAge) for (let j = 0; j < k; j++) capital += v[j] * (1 - pots[j].tax);
+      paths[t][i] = capital;
+      const next = capital * (1 + Math.max(-0.95, rAfter + volAfter * shock)) - need[t];
+      if (next <= 0 && need[t] > 0 && age < endAge) depleted = true;
+      capital = Math.max(0, next);
+    }
+    if (!depleted) ok++;
   }
-  const q = (a: number[], f: number) => a[Math.min(a.length - 1, Math.floor(f * a.length))];
+  const q = (a: Float64Array, f: number) => a[Math.min(a.length - 1, Math.floor(f * a.length))];
   const band = paths.map((a, t) => {
-    a.sort((x, y) => x - y);
+    a.sort();
     return { age: base.rows[t].age, p10: q(a, 0.1), p50: q(a, 0.5), p90: q(a, 0.9) };
   });
   return { runs, success: ok / runs, band };

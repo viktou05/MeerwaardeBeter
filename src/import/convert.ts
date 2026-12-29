@@ -139,6 +139,7 @@ const cleanIsin = (s?: string) => {
 // ---------- Interactive Brokers / MEXEM "Activity Statement" ----------
 
 function parseIBKR(text: string): ParsedImport {
+  // Interactive Brokers schrijft altijd Amerikaans: "1,000" is duizend. Zonder dat punt mee te geven werd dat 1.
   const lines = parseDelimited(text, ',');
   const headers: Record<string, string[]> = {};
   const sections: Record<string, Record<string, string>[]> = {};
@@ -164,7 +165,7 @@ function parseIBKR(text: string): ParsedImport {
   const tob = new Map<string, number>();
   for (const r of sections['Transaction Fees'] || []) {
     const k = `${(r['Symbol'] || '').toUpperCase()}|${parseDate(r['Date/Time'])}`;
-    tob.set(k, (tob.get(k) || 0) + Math.abs(parseNumber(r['Amount']) || 0));
+    tob.set(k, (tob.get(k) || 0) + Math.abs(parseNumber(r['Amount'], '.') || 0));
   }
   const trades: ImportRow[] = [];
   for (const r of sections['Trades'] || []) {
@@ -172,13 +173,17 @@ function parseIBKR(text: string): ParsedImport {
     const cat = (r['Asset Category'] || '').toLowerCase();
     if (cat && !cat.startsWith('stock') && !cat.startsWith('etf') && !cat.startsWith('bond') && !cat.startsWith('crypto')) continue;
     const sym = (r['Symbol'] || '').toUpperCase();
-    const q = parseNumber(r['Quantity']) || 0;
+    const q = parseNumber(r['Quantity'], '.') || 0;
     if (!q) continue;
     const date = parseDate(r['Date/Time']);
     const currency = (r['Currency'] || 'EUR').toUpperCase();
-    const proceeds = Math.abs(parseNumber(r['Proceeds']) || q * (parseNumber(r['T. Price']) || 0));
-    const fee = Math.abs(parseNumber(r['Comm/Fee']) || 0);
+    const proceeds = Math.abs(parseNumber(r['Proceeds'], '.') || q * (parseNumber(r['T. Price'], '.') || 0));
+    const fee = Math.abs(parseNumber(r['Comm/Fee'], '.') || 0);
     const i = info[sym] || {};
+    // De taks staat per effect en per dag: bij meerdere orders op één dag telt ze één keer mee.
+    const tobKey = `${sym}|${date}`;
+    const tax = tob.get(tobKey) || 0;
+    tob.delete(tobKey);
     const issues: string[] = [];
     if (currency !== 'EUR') issues.push(`bedrag in ${currency}: EUR-koers wordt opgehaald`);
     trades.push({
@@ -192,7 +197,7 @@ function parseIBKR(text: string): ParsedImport {
       amountEUR: currency === 'EUR' ? proceeds : undefined,
       amountLocal: currency === 'EUR' ? undefined : proceeds,
       currency,
-      costs: currency === 'EUR' ? fee + (tob.get(`${sym}|${date}`) || 0) : undefined,
+      costs: currency === 'EUR' ? fee + tax : undefined,
       issues,
     });
   }
@@ -204,11 +209,11 @@ function parseIBKR(text: string): ParsedImport {
     for (const r of sections['Open Positions'] || []) {
       if (r['DataDiscriminator'] && r['DataDiscriminator'] !== 'Summary') continue;
       const sym = (r['Symbol'] || '').toUpperCase();
-      const q = parseNumber(r['Quantity']) || 0;
+      const q = parseNumber(r['Quantity'], '.') || 0;
       if (!sym || q <= 0) continue;
       const currency = (r['Currency'] || 'EUR').toUpperCase();
-      const close = parseNumber(r['Close Price']) || 0;
-      const cost = parseNumber(r['Cost Basis']);
+      const close = parseNumber(r['Close Price'], '.') || 0;
+      const cost = parseNumber(r['Cost Basis'], '.');
       const i = info[sym] || {};
       startPositions.push({
         include: true,

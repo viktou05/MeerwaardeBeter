@@ -5,12 +5,40 @@ const KEY = 'meerwaarde.v2';
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
+/** Onleesbare gegevens niet stil overschrijven: de ruwe tekst blijft onder een andere naam staan. */
+export function keepBroken(key: string) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) localStorage.setItem(`${key}.onleesbaar`, raw);
+  } catch {
+    /* geen opslag */
+  }
+}
+
+/** Past een ander tabblad iets aan, dan neemt dit tabblad dat over. Anders wist het laatste tabblad het werk van het eerste. */
+export function useOtherTab(key: string, onChange: (raw: string) => void) {
+  useEffect(() => {
+    const on = (e: StorageEvent) => {
+      if (e.key !== key || !e.newValue) return;
+      try {
+        onChange(e.newValue);
+      } catch {
+        /* onleesbaar: eigen versie houden */
+      }
+    };
+    window.addEventListener('storage', on);
+    return () => window.removeEventListener('storage', on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+}
+
 export function loadData(): AppData {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return emptyData();
     return normalize(JSON.parse(raw));
   } catch {
+    keepBroken(KEY);
     return emptyData();
   }
 }
@@ -45,6 +73,7 @@ export function usePersistentData() {
       setSavedAt(null);
     }
   }, [data]);
+  useOtherTab(KEY, (raw) => setData(normalize(JSON.parse(raw))));
   return [data, setData, savedAt] as const;
 }
 

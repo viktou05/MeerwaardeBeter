@@ -21,6 +21,8 @@ import VermogenPage from './later/VermogenPage';
 import { wealthOf } from './plan/wealth';
 import { emptyData, type AssetType } from './engine/types';
 import { usePriceRefresh } from './prices';
+import { useToday } from './today';
+import FirstSteps from './later/FirstSteps';
 import { useGlide } from './components/Motion';
 
 export type Section = 'vermogen' | 'tijdlijn' | 'pensioen' | 'bezit' | 'bescherming' | 'meerwaarde' | 'bestanden';
@@ -116,7 +118,7 @@ export default function App() {
     window.scrollTo({ top: 0 });
   };
 
-  const today = todayISO();
+  const today = useToday();
   const engine = useMemo(() => runEngine(data), [data]);
   const holdings = useMemo(() => holdingsFrom(data, engine.lots, today), [data, engine, today]);
   const prices = usePriceRefresh(data, setData, holdings, today);
@@ -218,6 +220,7 @@ export default function App() {
             <button onClick={() => setSyncOpen(true)}>Wachtwoord bevestigen</button>
           </div>
         )}
+        {section === 'vermogen' && hasData && <FirstSteps plan={plan} positions={holdings.length} account={!!sync.code} go={go} openSync={() => setSyncOpen(true)} today={today} />}
         {section === 'vermogen' && <VermogenPage {...ctx} wealth={wealth} assets={data.assets} setAssetType={setAssetType} prices={prices} />}
         {section === 'tijdlijn' && <Home {...ctx} />}
         {section === 'pensioen' && <PensionPage {...ctx} />}

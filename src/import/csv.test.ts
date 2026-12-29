@@ -49,4 +49,18 @@ Open Positions,Data,Summary,Stocks,EUR,IMIE,12,1,190,2280,240.5,2886,606,`;
     expect(p.trades[0]).toMatchObject({ type: 'verkoop', quantity: 38, isin: 'IE00B3YLTY66' });
     expect(p.startPositions[0]).toMatchObject({ quantity: 12, pricePerUnitEUR: 240.5, historicalCostEUR: 2280 });
   });
+
+  it('IBKR/MEXEM: "1,000" is duizend stuks, en de taks telt per dag één keer mee', () => {
+    const txt = `Statement,Header,Field Name,Field Value
+Statement,Data,Period,"January 1, 2026 - June 30, 2026"
+Trades,Header,DataDiscriminator,Asset Category,Currency,Symbol,Date/Time,Quantity,T. Price,C. Price,Proceeds,Comm/Fee,Basis,Realized P/L,MTM P/L,Code
+Trades,Data,Order,Stocks,EUR,IMIE,"2026-03-02, 10:00:00","1,000",15,15,"-15,000",-3,,,,O
+Trades,Data,Order,Stocks,EUR,IMIE,"2026-03-02, 11:00:00",200,15,15,"-3,000",-3,,,,O
+Transaction Fees,Header,Asset Category,Currency,Date/Time,Symbol,Description,Quantity,Trade Price,Amount,Code
+Transaction Fees,Data,Stocks,EUR,"2026-03-02, 10:00:00",IMIE,TOB,"1,200",15,-21.6,`;
+    const t = parseImportText(txt).trades;
+    expect(t[0]).toMatchObject({ quantity: 1000, amountEUR: 15000 });
+    expect(t[1]).toMatchObject({ quantity: 200, amountEUR: 3000 });
+    expect(t[0].costs! + t[1].costs!).toBeCloseTo(27.6, 6);
+  });
 });

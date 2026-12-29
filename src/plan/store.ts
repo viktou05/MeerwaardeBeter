@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { keepBroken, useOtherTab } from '../store';
 import { emptyPlan, type Plan } from './types';
 
 const KEY = 'later.plan.v1';
@@ -13,6 +14,7 @@ function load(): Plan {
     const raw = localStorage.getItem(KEY);
     return raw ? normalizePlan(JSON.parse(raw)) : emptyPlan();
   } catch {
+    keepBroken(KEY);
     return emptyPlan();
   }
 }
@@ -28,5 +30,6 @@ export function usePlan() {
       setSaved(false);
     }
   }, [plan]);
+  useOtherTab(KEY, (raw) => setPlan(normalizePlan(JSON.parse(raw))));
   return [plan, setPlan, saved] as const;
 }
